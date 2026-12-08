@@ -1,1908 +1,1298 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Flappy Bird — Kusursuz Sürüm</title>
-  <style>
-    :root {
-      --bg-outer: #0b1020;
-      --accent: #ffd166;
-      --accent-dark: #e09f24;
-      --green: #4ec04e;
-      --green-dark: #2c7a2c;
-      --panel-bg: #f4e6b8;
-      --panel-border: #543847;
-      --text-dark: #3b2632;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 30%, #1a2644 0%, var(--bg-outer) 75%);
-      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #game-shell {
-      position: relative;
-      width: min(94vw, 960px);
-      height: min(90vh, 640px);
-      border-radius: 20px;
-      overflow: hidden;
-      box-shadow:
-        0 25px 70px rgba(0, 0, 0, 0.65),
-        0 0 0 3px rgba(255, 255, 255, 0.1),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.15);
-      background: #4ec0ca;
-      transition: border-radius 0.25s ease, box-shadow 0.25s ease;
-      touch-action: manipulation;
-    }
-
-    #game-shell:fullscreen,
-    #game-shell:-webkit-full-screen,
-    #game-shell.is-fullscreen {
-      width: 100vw;
-      height: 100vh;
-      max-width: none;
-      max-height: none;
-      border-radius: 0;
-      box-shadow: none;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: pointer;
-    }
-
-    /* Top-right HUD toolbar */
-    .hud-controls {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      display: flex;
-      gap: 8px;
-      z-index: 20;
-    }
-
-    .hud-btn {
-      width: 42px;
-      height: 42px;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      border-radius: 12px;
-      background: rgba(18, 26, 46, 0.52);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: #fff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-    }
-
-    .hud-btn:hover {
-      background: rgba(18, 26, 46, 0.78);
-      border-color: rgba(255, 255, 255, 0.7);
-      transform: translateY(-1px);
-    }
-
-    .hud-btn:active {
-      transform: scale(0.94);
-    }
-
-    .hud-btn svg {
-      width: 20px;
-      height: 20px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2.2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    /* Top-left badge (Best score + theme indicator) */
-    .hud-meta {
-      position: absolute;
-      top: 14px;
-      left: 14px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 20;
-      pointer-events: none;
-    }
-
-    .meta-pill {
-      padding: 7px 12px;
-      border-radius: 12px;
-      background: rgba(18, 26, 46, 0.48);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-    }
-
-    .meta-pill span.val {
-      color: var(--accent);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Overlays */
-    .overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 15;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.22s ease;
-    }
-
-    .overlay.active {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .overlay.dim {
-      background: rgba(10, 15, 28, 0.48);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-    }
-
-    /* Start Screen */
-    #start-overlay {
-      pointer-events: none;
-      justify-content: space-between;
-      padding: 58px 20px 120px;
-    }
-
-    .title-wrap {
-      text-align: center;
-      animation: floatY 2.4s ease-in-out infinite;
-    }
-
-    .game-title {
-      font-size: clamp(38px, 6.5vw, 62px);
-      font-weight: 900;
-      letter-spacing: 2px;
-      color: #fff;
-      text-transform: uppercase;
-      -webkit-text-stroke: 3px #3a2330;
-      text-shadow:
-        0 6px 0 #3a2330,
-        0 12px 24px rgba(0, 0, 0, 0.35);
-      line-height: 1.05;
-    }
-
-    .game-title .accent {
-      color: #ffd166;
-    }
-
-    .start-hint {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      background: rgba(18, 26, 46, 0.56);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-radius: 16px;
-      padding: 14px 24px;
-      color: #fff;
-      text-align: center;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
-    }
-
-    .start-hint .primary {
-      font-size: 17px;
-      font-weight: 800;
-      letter-spacing: 0.3px;
-    }
-
-    .start-hint .keys {
-      font-size: 12.5px;
-      color: rgba(255, 255, 255, 0.82);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-    }
-
-    kbd {
-      display: inline-block;
-      padding: 2px 7px;
-      font-size: 11.5px;
-      font-weight: 700;
-      font-family: inherit;
-      color: #1b2438;
-      background: #fff;
-      border-radius: 5px;
-      box-shadow: 0 2px 0 #b7c2d6;
-      margin-right: 3px;
-    }
-
-    /* Pause Card */
-    .pause-card {
-      background: var(--panel-bg);
-      border: 4px solid var(--panel-border);
-      border-radius: 20px;
-      padding: 28px 36px;
-      text-align: center;
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 3px 0 #fff7db;
-      color: var(--text-dark);
-      min-width: 260px;
-    }
-
-    .pause-card h2 {
-      font-size: 28px;
-      font-weight: 900;
-      margin-bottom: 18px;
-      letter-spacing: 0.5px;
-    }
-
-    /* Game Over Scorecard */
-    .gameover-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-      transform: translateY(20px) scale(0.96);
-      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    #gameover-overlay.active .gameover-wrap {
-      transform: translateY(0) scale(1);
-    }
-
-    .gameover-title {
-      font-size: clamp(34px, 5.5vw, 50px);
-      font-weight: 900;
-      color: #ff6b4a;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      -webkit-text-stroke: 2.5px #3a2330;
-      text-shadow: 0 5px 0 #3a2330, 0 10px 22px rgba(0, 0, 0, 0.35);
-    }
-
-    .score-card {
-      background: var(--panel-bg);
-      border: 4px solid var(--panel-border);
-      border-radius: 18px;
-      padding: 22px 28px;
-      width: min(88vw, 350px);
-      display: grid;
-      grid-template-columns: 108px 1fr;
-      gap: 18px;
-      align-items: center;
-      box-shadow:
-        0 16px 40px rgba(0, 0, 0, 0.42),
-        inset 0 4px 0 #fff7db,
-        inset 0 -4px 0 #d9c58e;
-    }
-
-    .medal-col {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .card-label {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: #9e6b43;
-    }
-
-    .medal-slot {
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
-      background: #dfd0a0;
-      border: 3px dashed #bba773;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .medal-slot.earned {
-      border-style: solid;
-      border-color: rgba(58, 35, 48, 0.65);
-      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.25), inset 0 3px 6px rgba(255, 255, 255, 0.55);
-    }
-
-    .medal-slot.bronze { background: radial-gradient(circle at 32% 30%, #f1b27a, #b8662c 70%, #7d4017); }
-    .medal-slot.silver { background: radial-gradient(circle at 32% 30%, #ffffff, #c3ccd6 65%, #7e8a99); }
-    .medal-slot.gold   { background: radial-gradient(circle at 32% 30%, #fff4a3, #f3b827 65%, #b87c09); }
-    .medal-slot.platinum { background: radial-gradient(circle at 32% 30%, #ffffff, #a7ecff 55%, #4fa8d6); }
-
-    .medal-slot.earned::after {
-      content: "";
-      position: absolute;
-      top: -50%;
-      left: -60%;
-      width: 50%;
-      height: 200%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
-      transform: rotate(28deg);
-      animation: shine 2.2s ease-in-out infinite;
-    }
-
-    .medal-icon {
-      font-size: 32px;
-      z-index: 1;
-      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
-    }
-
-    .medal-name {
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--text-dark);
-      min-height: 16px;
-    }
-
-    .stats-col {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      text-align: right;
-    }
-
-    .stat-row {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 2px;
-    }
-
-    .stat-value {
-      font-size: 32px;
-      font-weight: 900;
-      color: #fff;
-      -webkit-text-stroke: 1.8px #3a2330;
-      text-shadow: 0 3px 0 #3a2330;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .new-badge {
-      font-size: 10.5px;
-      font-weight: 900;
-      background: #ef476f;
-      color: #fff;
-      padding: 3px 6px;
-      border-radius: 5px;
-      -webkit-text-stroke: 0;
-      text-shadow: none;
-      letter-spacing: 0.5px;
-      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .action-btn {
-      border: 3px solid #3a2330;
-      border-radius: 14px;
-      padding: 12px 26px;
-      font-size: 16px;
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      cursor: pointer;
-      color: #fff;
-      background: linear-gradient(180deg, #6bd96b 0%, #3fb53f 100%);
-      box-shadow: 0 5px 0 #3a2330, inset 0 2px 0 rgba(255, 255, 255, 0.45);
-      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .action-btn:hover {
-      filter: brightness(1.07);
-    }
-
-    .action-btn:active {
-      transform: translateY(3px);
-      box-shadow: 0 2px 0 #3a2330, inset 0 2px 0 rgba(255, 255, 255, 0.35);
-    }
-
-    .action-btn.secondary {
-      background: linear-gradient(180deg, #ffd166 0%, #eca226 100%);
-      color: #3a2330;
-    }
-
-    @keyframes floatY {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-7px); }
-    }
-
-    @keyframes shine {
-      0% { left: -75%; }
-      55%, 100% { left: 135%; }
-    }
-
-    @keyframes popIn {
-      0% { transform: scale(0); }
-      100% { transform: scale(1); }
-    }
-
-    @media (max-width: 560px) {
-      #game-shell {
-        width: 100vw;
-        height: 100vh;
-        border-radius: 0;
-      }
-      .hud-btn {
-        width: 38px;
-        height: 38px;
-      }
-      .start-hint {
-        padding: 12px 16px;
-      }
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kameralı Flappy Bird - Webcam Arcade</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Press Start 2P (Retro Arcade) & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+        .font-arcade {
+            font-family: 'Press Start 2P', cursive;
+        }
+        /* Özel Kaydırıcı (Range Slider) Tasarımı */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #facc15;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
+            border: 2px solid #713f12;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+        }
+        /* Retro Arcade Buton Efektleri */
+        .btn-arcade {
+            transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 6px 0 #b45309, 0 10px 20px rgba(0, 0, 0, 0.4);
+        }
+        .btn-arcade:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #b45309, 0 12px 24px rgba(0, 0, 0, 0.5);
+        }
+        .btn-arcade:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #b45309, 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        .btn-green {
+            box-shadow: 0 6px 0 #15803d, 0 10px 20px rgba(0, 0, 0, 0.4);
+        }
+        .btn-green:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #15803d, 0 12px 24px rgba(0, 0, 0, 0.5);
+        }
+        .btn-green:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #15803d, 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        /* Cam Görünümü Glassmorphism */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+        }
+    </style>
 </head>
-<body>
-  <div id="game-shell">
-    <canvas id="game-canvas"></canvas>
+<body class="w-screen h-screen relative flex items-center justify-center bg-slate-950 text-white">
 
-    <!-- Top-left best score pill -->
-    <div class="hud-meta">
-      <div class="meta-pill">
-        <span>EN İYİ</span>
-        <span class="val" id="hud-best">0</span>
-      </div>
-    </div>
+    <!-- Gizli Video ve Analiz Canvas Elementleri -->
+    <video id="webcamVideo" autoplay playsinline muted class="hidden"></video>
+    <canvas id="motionCanvas" width="80" height="60" class="hidden"></canvas>
 
-    <!-- Top-right controls -->
-    <div class="hud-controls">
-      <button class="hud-btn" id="btn-pause" title="Duraklat / Devam Et (P)" aria-label="Duraklat">
-        <svg id="icon-pause" viewBox="0 0 24 24">
-          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
-        </svg>
-        <svg id="icon-play" viewBox="0 0 24 24" style="display:none">
-          <polygon points="6,4 20,12 6,20"></polygon>
-        </svg>
-      </button>
+    <!-- Ana Oyun Canvas'ı -->
+    <canvas id="gameCanvas" class="block w-full h-full cursor-pointer"></canvas>
 
-      <button class="hud-btn" id="btn-sound" title="Sesi Aç / Kapat (M)" aria-label="Ses">
-        <svg id="icon-sound-on" viewBox="0 0 24 24">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-        </svg>
-        <svg id="icon-sound-off" viewBox="0 0 24 24" style="display:none">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-          <line x1="23" y1="9" x2="17" y2="15"></line>
-          <line x1="17" y1="9" x2="23" y2="15"></line>
-        </svg>
-      </button>
-
-      <button class="hud-btn" id="btn-fullscreen" title="Tam Ekran (F)" aria-label="Tam Ekran">
-        <svg id="icon-fs-enter" viewBox="0 0 24 24">
-          <polyline points="15 3 21 3 21 9"></polyline>
-          <polyline points="9 21 3 21 3 15"></polyline>
-          <line x1="21" y1="3" x2="14" y2="10"></line>
-          <line x1="3" y1="21" x2="10" y2="14"></line>
-        </svg>
-        <svg id="icon-fs-exit" viewBox="0 0 24 24" style="display:none">
-          <polyline points="4 14 10 14 10 20"></polyline>
-          <polyline points="20 10 14 10 14 4"></polyline>
-          <line x1="14" y1="10" x2="21" y2="3"></line>
-          <line x1="3" y1="21" x2="10" y2="14"></line>
-        </svg>
-      </button>
-    </div>
-
-    <!-- Start / Ready Overlay -->
-    <div class="overlay active" id="start-overlay">
-      <div class="title-wrap">
-        <h1 class="game-title">FLAPPY <span class="accent">BIRD</span></h1>
-      </div>
-      <div class="start-hint">
-        <div class="primary">Uçmak için Tıkla veya Boşluk Tuşuna Bas</div>
-        <div class="keys">
-          <span><kbd>Boşluk</kbd> / <kbd>↑</kbd> Zıpla</span>
-          <span><kbd>F</kbd> Tam Ekran</span>
-          <span><kbd>P</kbd> Duraklat</span>
-          <span><kbd>M</kbd> Ses</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pause Overlay -->
-    <div class="overlay dim" id="pause-overlay">
-      <div class="pause-card">
-        <h2>DURAKLATILDI</h2>
-        <div class="btn-row">
-          <button class="action-btn" id="btn-resume">Devam Et</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Game Over Overlay -->
-    <div class="overlay dim" id="gameover-overlay">
-      <div class="gameover-wrap">
-        <div class="gameover-title">OYUN BİTTİ</div>
-        <div class="score-card">
-          <div class="medal-col">
-            <div class="card-label">Madalya</div>
-            <div class="medal-slot" id="medal-slot">
-              <span class="medal-icon" id="medal-icon">—</span>
+    <!-- Üst Bilgi Çubuğu (Skor, En Yüksek Skor, Ses & Ayar Butonları) -->
+    <div id="topHud" class="fixed top-4 left-4 right-4 flex items-center justify-between pointer-events-none z-20">
+        <!-- Sol Üst: En Yüksek Skor & Mod Bilgisi -->
+        <div class="flex items-center gap-3 pointer-events-auto">
+            <div class="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-2.5 shadow-lg">
+                <span class="text-yellow-400 text-lg">🏆</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">En İyi</div>
+                    <div id="bestScoreDisplay" class="font-arcade text-sm sm:text-base text-yellow-300">0</div>
+                </div>
             </div>
-            <div class="medal-name" id="medal-name"></div>
-          </div>
-          <div class="stats-col">
-            <div class="stat-row">
-              <div class="card-label">Skor</div>
-              <div class="stat-value" id="final-score">0</div>
+
+            <div id="modeBadge" class="hidden sm:flex glass-panel px-3.5 py-2.5 rounded-2xl items-center gap-2 shadow-lg">
+                <span id="modeBadgeIcon" class="text-base">👋</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Kontrol Modu</div>
+                    <div id="modeBadgeText" class="text-xs font-bold text-emerald-300">Hareket (Zıpla)</div>
+                </div>
             </div>
-            <div class="stat-row">
-              <div class="card-label">En İyi Skor</div>
-              <div class="stat-value">
-                <span class="new-badge" id="new-best-badge" style="display:none">YENİ!</span>
-                <span id="final-best">0</span>
-              </div>
+        </div>
+
+        <!-- Orta Üst: Canlı Skor (Oyun Sırasında Görünür) -->
+        <div id="liveScoreContainer" class="hidden absolute left-1/2 -translate-x-1/2 top-0">
+            <div id="liveScore" class="font-arcade text-4xl sm:text-5xl text-white drop-shadow-[0_5px_0_rgba(0,0,0,0.75)]">
+                0
             </div>
-          </div>
         </div>
-        <div class="btn-row">
-          <button class="action-btn" id="btn-restart">Tekrar Oyna</button>
-          <button class="action-btn secondary" id="btn-fs-over">Tam Ekran</button>
+
+        <!-- Sağ Üst: Kontrol Butonları -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Arka Plan Kamera Opaklığı Toggle -->
+            <button id="toggleBgCamBtn" title="Arka Plan Kamerasını Aç/Kapat" class="glass-panel hover:bg-slate-800/90 p-3 rounded-2xl transition active:scale-95 shadow-lg flex items-center gap-1.5 text-xs font-semibold">
+                <span id="bgCamIcon">👁️</span>
+                <span class="hidden md:inline">Arka Plan Cam</span>
+            </button>
+
+            <!-- Ses Aç/Kapat -->
+            <button id="toggleSoundBtn" title="Sesi Aç/Kapat" class="glass-panel hover:bg-slate-800/90 p-3 rounded-2xl transition active:scale-95 shadow-lg text-base">
+                🔊
+            </button>
+
+            <!-- Ayarlar / Duraklat -->
+            <button id="openSettingsBtn" title="Kamera & Kontrol Ayarları" class="glass-panel hover:bg-slate-800/90 p-3 rounded-2xl transition active:scale-95 shadow-lg text-base">
+                ⚙️
+            </button>
         </div>
-      </div>
     </div>
-  </div>
 
-  <script>
-    (() => {
-      'use strict';
-
-      // ============================================================
-      // DOM ELEMENTS
-      // ============================================================
-      const shell = document.getElementById('game-shell');
-      const canvas = document.getElementById('game-canvas');
-      const ctx = canvas.getContext('2d');
-
-      const hudBestEl = document.getElementById('hud-best');
-      const startOverlay = document.getElementById('start-overlay');
-      const pauseOverlay = document.getElementById('pause-overlay');
-      const gameoverOverlay = document.getElementById('gameover-overlay');
-
-      const finalScoreEl = document.getElementById('final-score');
-      const finalBestEl = document.getElementById('final-best');
-      const newBestBadge = document.getElementById('new-best-badge');
-      const medalSlot = document.getElementById('medal-slot');
-      const medalIcon = document.getElementById('medal-icon');
-      const medalName = document.getElementById('medal-name');
-
-      const btnPause = document.getElementById('btn-pause');
-      const iconPause = document.getElementById('icon-pause');
-      const iconPlay = document.getElementById('icon-play');
-
-      const btnSound = document.getElementById('btn-sound');
-      const iconSoundOn = document.getElementById('icon-sound-on');
-      const iconSoundOff = document.getElementById('icon-sound-off');
-
-      const btnFullscreen = document.getElementById('btn-fullscreen');
-      const btnFsOver = document.getElementById('btn-fs-over');
-      const iconFsEnter = document.getElementById('icon-fs-enter');
-      const iconFsExit = document.getElementById('icon-fs-exit');
-
-      const btnResume = document.getElementById('btn-resume');
-      const btnRestart = document.getElementById('btn-restart');
-
-      // ============================================================
-      // WEB AUDIO ENGINE (Zero external files, crisp arcade sounds)
-      // ============================================================
-      class SoundEngine {
-        constructor() {
-          this.ctx = null;
-          this.muted = localStorage.getItem('flappy_muted') === '1';
-          this.syncIcon();
-        }
-
-        ensureContext() {
-          if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) this.ctx = new AudioCtx();
-          }
-          if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume().catch(() => {});
-          }
-        }
-
-        toggle() {
-          this.muted = !this.muted;
-          localStorage.setItem('flappy_muted', this.muted ? '1' : '0');
-          this.syncIcon();
-          if (!this.muted) {
-            this.ensureContext();
-            this.playUiClick();
-          }
-        }
-
-        syncIcon() {
-          iconSoundOn.style.display = this.muted ? 'none' : 'block';
-          iconSoundOff.style.display = this.muted ? 'block' : 'none';
-        }
-
-        playFlap() {
-          if (this.muted) return;
-          this.ensureContext();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(260, now);
-          osc.frequency.exponentialRampToValueAtTime(520, now + 0.085);
-          gain.gain.setValueAtTime(0.18, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.11);
-        }
-
-        playScore() {
-          if (this.muted) return;
-          this.ensureContext();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-          const notes = [987.77, 1318.51]; // B5 -> E6
-          notes.forEach((freq, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sine';
-            const t = now + i * 0.075;
-            osc.frequency.setValueAtTime(freq, t);
-            gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.24);
-          });
-        }
-
-        playHit() {
-          if (this.muted) return;
-          this.ensureContext();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-
-          // Low punch
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(160, now);
-          osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
-          gain.gain.setValueAtTime(0.26, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.21);
-
-          // Noise burst
-          const bufferSize = Math.floor(this.ctx.sampleRate * 0.12);
-          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-          const data = buffer.getChannelData(0);
-          for (let i = 0; i < bufferSize; i++) {
-            data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
-          }
-          const noise = this.ctx.createBufferSource();
-          noise.buffer = buffer;
-          const nGain = this.ctx.createGain();
-          nGain.gain.setValueAtTime(0.22, now);
-          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-          noise.connect(nGain);
-          nGain.connect(this.ctx.destination);
-          noise.start(now);
-        }
-
-        playNewBest() {
-          if (this.muted) return;
-          this.ensureContext();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-          const chord = [523.25, 659.25, 783.99, 1046.5];
-          chord.forEach((freq, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'triangle';
-            const t = now + i * 0.07;
-            osc.frequency.setValueAtTime(freq, t);
-            gain.gain.setValueAtTime(0.14, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.32);
-          });
-        }
-
-        playUiClick() {
-          if (this.muted) return;
-          this.ensureContext();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(660, now);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.07);
-        }
-      }
-
-      const sound = new SoundEngine();
-
-      // ============================================================
-      // GAME CONSTANTS & VIRTUAL COORDINATE SYSTEM
-      // ============================================================
-      const VIRTUAL_HEIGHT = 640;
-      const GROUND_HEIGHT = 104;
-      const PLAY_HEIGHT = VIRTUAL_HEIGHT - GROUND_HEIGHT;
-
-      const GRAVITY = 1480;
-      const FLAP_VELOCITY = -435;
-      const MAX_FALL_SPEED = 640;
-      const BASE_PIPE_SPEED = 188;
-      const PIPE_WIDTH = 68;
-      const PIPE_CAP_OVERHANG = 5;
-      const PIPE_CAP_HEIGHT = 28;
-      const PIPE_SPACING = 252;
-      const BIRD_HIT_RADIUS = 13.5;
-
-      // Sky palettes for smooth Day -> Sunset -> Night cycle every 10 points
-      const SKY_THEMES = [
-        { // Day
-          top: [72, 185, 224],
-          mid: [130, 218, 236],
-          bot: [204, 244, 232],
-          cloudAlpha: 0.92,
-          starAlpha: 0,
-          cityColor: [138, 211, 201],
-          cityWindow: [181, 235, 227],
-          bushBack: [85, 184, 92],
-          bushFront: [63, 162, 73],
-          sunY: 112,
-          isNight: false
-        },
-        { // Sunset
-          top: [69, 55, 118],
-          mid: [224, 118, 102],
-          bot: [255, 206, 128],
-          cloudAlpha: 0.78,
-          starAlpha: 0.35,
-          cityColor: [123, 82, 122],
-          cityWindow: [255, 209, 128],
-          bushBack: [71, 124, 80],
-          bushFront: [51, 99, 60],
-          sunY: 270,
-          isNight: false
-        },
-        { // Night
-          top: [13, 21, 51],
-          mid: [26, 42, 87],
-          bot: [52, 78, 128],
-          cloudAlpha: 0.28,
-          starAlpha: 0.95,
-          cityColor: [27, 43, 77],
-          cityWindow: [255, 224, 130],
-          bushBack: [31, 84, 64],
-          bushFront: [21, 61, 48],
-          sunY: 105,
-          isNight: true
-        }
-      ];
-
-      // ============================================================
-      // GAME STATE
-      // ============================================================
-      const STATE = {
-        READY: 'READY',
-        PLAYING: 'PLAYING',
-        PAUSED: 'PAUSED',
-        DYING: 'DYING',
-        GAMEOVER: 'GAMEOVER'
-      };
-
-      let vw = 960; // Dynamic virtual width synced to container aspect ratio
-      let dpr = Math.min(window.devicePixelRatio || 1, 2);
-      let state = STATE.READY;
-
-      let score = 0;
-      let bestScore = parseInt(localStorage.getItem('flappy_best_v1') || '0', 10) || 0;
-      let isNewBest = false;
-      hudBestEl.textContent = bestScore;
-
-      let timeElapsed = 0;
-      let groundOffset = 0;
-      let cloudOffset = 0;
-      let cityOffset = 0;
-      let bushOffset = 0;
-
-      let shakeTime = 0;
-      let flashAlpha = 0;
-      let gameoverReadyTime = 0;
-
-      // Smooth theme transition
-      let themeProgress = 0; // continuously lerps toward score / 10
-
-      // Bird state
-      const bird = {
-        x: 220,
-        y: PLAY_HEIGHT * 0.45,
-        vy: 0,
-        angle: 0,
-        wingPhase: 0,
-        flapBoost: 0
-      };
-
-      let pipes = [];
-      let particles = [];
-      let popups = [];
-      let stars = [];
-      let clouds = [];
-      let buildings = [];
-
-      // ============================================================
-      // PROCEDURAL SCENERY INITIALIZATION
-      // ============================================================
-      function initScenery() {
-        stars = [];
-        for (let i = 0; i < 70; i++) {
-          stars.push({
-            x: Math.random(),
-            y: Math.random() * 0.62,
-            r: 0.9 + Math.random() * 1.6,
-            phase: Math.random() * Math.PI * 2,
-            speed: 1.5 + Math.random() * 2.5
-          });
-        }
-
-        clouds = [];
-        for (let i = 0; i < 9; i++) {
-          clouds.push({
-            x: i * 190 + Math.random() * 60,
-            y: 55 + Math.random() * 165,
-            scale: 0.72 + Math.random() * 0.65
-          });
-        }
-
-        buildings = [];
-        let bx = 0;
-        for (let i = 0; i < 36; i++) {
-          const w = 36 + Math.floor(Math.random() * 34);
-          const h = 55 + Math.floor(Math.random() * 115);
-          buildings.push({
-            x: bx,
-            w,
-            h,
-            windows: Math.random() > 0.25
-          });
-          bx += w + 4;
-        }
-      }
-
-      initScenery();
-
-      // ============================================================
-      // RESIZING & FULLSCREEN HANDLING
-      // ============================================================
-      function resizeCanvas() {
-        const rect = shell.getBoundingClientRect();
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const cssW = Math.max(1, rect.width);
-        const cssH = Math.max(1, rect.height);
-
-        canvas.width = Math.round(cssW * dpr);
-        canvas.height = Math.round(cssH * dpr);
-
-        const aspect = cssW / cssH;
-        vw = Math.max(360, Math.round(VIRTUAL_HEIGHT * aspect));
-
-        // Keep bird comfortably positioned; preserve relative pipe distance on fullscreen resize
-        const newBirdX = Math.round(Math.min(Math.max(vw * 0.26, 98), 270));
-        const dx = newBirdX - bird.x;
-        bird.x = newBirdX;
-        if (dx !== 0 && pipes.length > 0) {
-          for (const p of pipes) p.x += dx;
-          for (const pt of particles) pt.x += dx;
-          for (const pop of popups) pop.x += dx;
-        }
-      }
-
-      function isFullscreenActive() {
-        return !!(document.fullscreenElement || document.webkitFullscreenElement);
-      }
-
-      function updateFullscreenUI() {
-        const active = isFullscreenActive();
-        shell.classList.toggle('is-fullscreen', active);
-        iconFsEnter.style.display = active ? 'none' : 'block';
-        iconFsExit.style.display = active ? 'block' : 'none';
-        btnFullscreen.title = active ? 'Tam Ekrandan Çık (F / Esc)' : 'Tam Ekran (F)';
-        btnFsOver.textContent = active ? 'Pencere Modu' : 'Tam Ekran';
-        resizeCanvas();
-      }
-
-      async function toggleFullscreen() {
-        sound.playUiClick();
-        try {
-          if (!isFullscreenActive()) {
-            if (shell.requestFullscreen) {
-              await shell.requestFullscreen();
-            } else if (shell.webkitRequestFullscreen) {
-              shell.webkitRequestFullscreen();
-            }
-          } else {
-            if (document.exitFullscreen) {
-              await document.exitFullscreen();
-            } else if (document.webkitExitFullscreen) {
-              document.webkitExitFullscreen();
-            }
-          }
-        } catch (err) {
-          // Graceful fallback if browser restricts fullscreen
-          console.warn('Fullscreen error:', err);
-        }
-      }
-
-      window.addEventListener('resize', resizeCanvas);
-      document.addEventListener('fullscreenchange', updateFullscreenUI);
-      document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
-      resizeCanvas();
-
-      // ============================================================
-      // GAMEPLAY HELPERS
-      // ============================================================
-      function getPipeSpeed() {
-        return BASE_PIPE_SPEED + Math.min(score * 0.75, 36);
-      }
-
-      function getPipeGap() {
-        return Math.max(132, 154 - score * 0.48);
-      }
-
-      function spawnPipe(xPos) {
-        const gap = getPipeGap();
-        const marginTop = 74;
-        const marginBottom = 78;
-        const maxTop = PLAY_HEIGHT - marginBottom - gap;
-        const minTop = marginTop;
-
-        // Smooth difficulty: avoid impossible extreme jumps from previous pipe
-        let topH;
-        if (pipes.length > 0) {
-          const prev = pipes[pipes.length - 1];
-          const maxDelta = 175;
-          const lo = Math.max(minTop, prev.topH - maxDelta);
-          const hi = Math.min(maxTop, prev.topH + maxDelta);
-          topH = lo + Math.random() * (hi - lo);
-        } else {
-          topH = minTop + Math.random() * (maxTop - minTop);
-        }
-
-        pipes.push({
-          x: xPos,
-          topH: Math.round(topH),
-          gap: Math.round(gap),
-          passed: false
-        });
-      }
-
-      function spawnParticles(x, y, count, colors, speedMin, speedMax, sizeMin, sizeMax) {
-        for (let i = 0; i < count; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const spd = speedMin + Math.random() * (speedMax - speedMin);
-          particles.push({
-            x,
-            y,
-            vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd - 35,
-            size: sizeMin + Math.random() * (sizeMax - sizeMin),
-            color: colors[Math.floor(Math.random() * colors.length)],
-            life: 0.45 + Math.random() * 0.35,
-            maxLife: 0.8
-          });
-        }
-      }
-
-      function resetGame() {
-        score = 0;
-        isNewBest = false;
-        pipes = [];
-        particles = [];
-        popups = [];
-        shakeTime = 0;
-        flashAlpha = 0;
-
-        bird.y = PLAY_HEIGHT * 0.44;
-        bird.vy = 0;
-        bird.angle = 0;
-        bird.flapBoost = 0;
-
-        state = STATE.READY;
-        startOverlay.classList.add('active');
-        pauseOverlay.classList.remove('active');
-        gameoverOverlay.classList.remove('active');
-        updatePauseIcon();
-      }
-
-      function startPlaying() {
-        state = STATE.PLAYING;
-        startOverlay.classList.remove('active');
-        pipes = [];
-        // First pipe appears comfortably ahead
-        const firstX = Math.max(vw + 70, bird.x + 390);
-        spawnPipe(firstX);
-        flap();
-      }
-
-      function flap() {
-        sound.ensureContext();
-        if (state === STATE.READY) {
-          startPlaying();
-          return;
-        }
-        if (state === STATE.PLAYING) {
-          bird.vy = FLAP_VELOCITY;
-          bird.flapBoost = 1;
-          sound.playFlap();
-          spawnParticles(
-            bird.x - 14,
-            bird.y + 4,
-            5,
-            ['#ffffff', '#fff3c4', '#ffd166'],
-            35, 95, 2.5, 4.5
-          );
-        }
-      }
-
-      function triggerCrash() {
-        if (state !== STATE.PLAYING) return;
-        state = STATE.DYING;
-        shakeTime = 0.28;
-        flashAlpha = 0.72;
-        bird.vy = Math.min(bird.vy, -140);
-        sound.playHit();
-
-        spawnParticles(
-          bird.x,
-          bird.y,
-          16,
-          ['#ffd166', '#ff8c42', '#ffffff', '#ef476f'],
-          70, 230, 3, 6.5
-        );
-
-        if (score > bestScore) {
-          bestScore = score;
-          isNewBest = true;
-          localStorage.setItem('flappy_best_v1', String(bestScore));
-          hudBestEl.textContent = bestScore;
-        }
-      }
-
-      function showGameOver() {
-        state = STATE.GAMEOVER;
-        gameoverReadyTime = performance.now() + 420;
-
-        // Medal logic
-        medalSlot.className = 'medal-slot';
-        if (score >= 40) {
-          medalSlot.classList.add('earned', 'platinum');
-          medalIcon.textContent = '💎';
-          medalName.textContent = 'Platin';
-        } else if (score >= 30) {
-          medalSlot.classList.add('earned', 'gold');
-          medalIcon.textContent = '🏆';
-          medalName.textContent = 'Altın';
-        } else if (score >= 20) {
-          medalSlot.classList.add('earned', 'silver');
-          medalIcon.textContent = '🥈';
-          medalName.textContent = 'Gümüş';
-        } else if (score >= 10) {
-          medalSlot.classList.add('earned', 'bronze');
-          medalIcon.textContent = '🥉';
-          medalName.textContent = 'Bronz';
-        } else {
-          medalIcon.textContent = '—';
-          medalName.textContent = '10+ Gerekli';
-        }
-
-        newBestBadge.style.display = isNewBest ? 'inline-block' : 'none';
-        finalBestEl.textContent = bestScore;
-        gameoverOverlay.classList.add('active');
-
-        if (isNewBest) {
-          sound.playNewBest();
-        }
-
-        // Animated score count-up
-        const target = score;
-        const startTs = performance.now();
-        const duration = Math.min(700, 180 + target * 22);
-        function tickCount(now) {
-          const p = Math.min(1, (now - startTs) / duration);
-          const eased = 1 - Math.pow(1 - p, 3);
-          finalScoreEl.textContent = Math.round(target * eased);
-          if (p < 1 && state === STATE.GAMEOVER) {
-            requestAnimationFrame(tickCount);
-          } else {
-            finalScoreEl.textContent = target;
-          }
-        }
-        requestAnimationFrame(tickCount);
-      }
-
-      function togglePause() {
-        if (state === STATE.PLAYING) {
-          state = STATE.PAUSED;
-          pauseOverlay.classList.add('active');
-          sound.playUiClick();
-          updatePauseIcon();
-        } else if (state === STATE.PAUSED) {
-          state = STATE.PLAYING;
-          pauseOverlay.classList.remove('active');
-          sound.playUiClick();
-          updatePauseIcon();
-        }
-      }
-
-      function updatePauseIcon() {
-        const paused = state === STATE.PAUSED;
-        iconPause.style.display = paused ? 'none' : 'block';
-        iconPlay.style.display = paused ? 'block' : 'none';
-      }
-
-      // Exact Circle vs AABB collision check (fair & accurate)
-      function circleRectCollide(cx, cy, r, rx, ry, rw, rh) {
-        const closestX = Math.max(rx, Math.min(cx, rx + rw));
-        const closestY = Math.max(ry, Math.min(cy, ry + rh));
-        const dx = cx - closestX;
-        const dy = cy - closestY;
-        return dx * dx + dy * dy < r * r;
-      }
-
-      // ============================================================
-      // INPUT LISTENERS
-      // ============================================================
-      function handleGamePointer(e) {
-        if (e.target.closest('.hud-controls') || e.target.closest('button')) return;
-        if (state === STATE.READY || state === STATE.PLAYING) {
-          e.preventDefault();
-          flap();
-        }
-      }
-
-      shell.addEventListener('pointerdown', handleGamePointer);
-
-      window.addEventListener('keydown', (e) => {
-        if (e.repeat) return;
-
-        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-          e.preventDefault();
-          if (state === STATE.READY || state === STATE.PLAYING) {
-            flap();
-          } else if (state === STATE.GAMEOVER && performance.now() > gameoverReadyTime) {
-            sound.playUiClick();
-            resetGame();
-          } else if (state === STATE.PAUSED) {
-            togglePause();
-          }
-        } else if (e.code === 'KeyF') {
-          e.preventDefault();
-          toggleFullscreen();
-        } else if (e.code === 'KeyP') {
-          e.preventDefault();
-          togglePause();
-        } else if (e.code === 'KeyM') {
-          e.preventDefault();
-          sound.toggle();
-        } else if (e.code === 'Enter' && state === STATE.GAMEOVER && performance.now() > gameoverReadyTime) {
-          e.preventDefault();
-          sound.playUiClick();
-          resetGame();
-        }
-      });
-
-      btnPause.addEventListener('click', (e) => {
-        e.stopPropagation();
-        togglePause();
-      });
-
-      btnResume.addEventListener('click', (e) => {
-        e.stopPropagation();
-        togglePause();
-      });
-
-      btnSound.addEventListener('click', (e) => {
-        e.stopPropagation();
-        sound.toggle();
-      });
-
-      btnFullscreen.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleFullscreen();
-      });
-
-      btnFsOver.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleFullscreen();
-      });
-
-      btnRestart.addEventListener('click', (e) => {
-        e.stopPropagation();
-        sound.playUiClick();
-        resetGame();
-      });
-
-      // Auto-pause if tab hidden while playing
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden && state === STATE.PLAYING) {
-          togglePause();
-        }
-      });
-
-      // ============================================================
-      // UPDATE LOOP (Frame-Rate Independent)
-      // ============================================================
-      function update(dt) {
-        timeElapsed += dt;
-
-        // Smoothly interpolate theme based on score (changes every 10 points)
-        const targetTheme = Math.floor(score / 10);
-        themeProgress += (targetTheme - themeProgress) * Math.min(1, dt * 1.8);
-
-        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
-        if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 2.8);
-
-        // Update particles & floating +1 popups
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vy += 420 * dt;
-          p.life -= dt;
-          if (p.life <= 0) particles.splice(i, 1);
-        }
-
-        for (let i = popups.length - 1; i >= 0; i--) {
-          const pop = popups[i];
-          pop.y -= 54 * dt;
-          pop.life -= dt;
-          if (pop.life <= 0) popups.splice(i, 1);
-        }
-
-        if (state === STATE.PAUSED) return;
-
-        const pipeSpeed = getPipeSpeed();
-
-        if (state === STATE.READY) {
-          groundOffset = (groundOffset + BASE_PIPE_SPEED * dt) % 48;
-          cloudOffset = (cloudOffset + 16 * dt) % 1710;
-          cityOffset = (cityOffset + 32 * dt) % 1400;
-          bushOffset = (bushOffset + 64 * dt) % 160;
-
-          bird.y = PLAY_HEIGHT * 0.44 + Math.sin(timeElapsed * 5.2) * 10;
-          bird.angle = Math.sin(timeElapsed * 5.2) * 0.08;
-          bird.wingPhase += dt * 11;
-          return;
-        }
-
-        if (state === STATE.PLAYING) {
-          groundOffset = (groundOffset + pipeSpeed * dt) % 48;
-          cloudOffset = (cloudOffset + 18 * dt) % 1710;
-          cityOffset = (cityOffset + 36 * dt) % 1400;
-          bushOffset = (bushOffset + 74 * dt) % 160;
-
-          // Bird physics
-          bird.vy = Math.min(MAX_FALL_SPEED, bird.vy + GRAVITY * dt);
-          bird.y += bird.vy * dt;
-
-          // Wing animation
-          bird.flapBoost = Math.max(0, bird.flapBoost - dt * 4);
-          bird.wingPhase += dt * (bird.vy < 120 ? 18 : 7);
-
-          // Authentic Flappy Bird pitch rotation
-          if (bird.vy < 0) {
-            bird.angle += (-0.42 - bird.angle) * Math.min(1, dt * 16);
-          } else {
-            const targetAngle = Math.min(Math.PI * 0.47, (bird.vy / MAX_FALL_SPEED) * 1.45 - 0.15);
-            bird.angle += (targetAngle - bird.angle) * Math.min(1, dt * 7.5);
-          }
-
-          // Ceiling clamp (prevent skipping over pipes)
-          if (bird.y < BIRD_HIT_RADIUS + 4) {
-            bird.y = BIRD_HIT_RADIUS + 4;
-            if (bird.vy < 0) bird.vy = 0;
-          }
-
-          // Spawn new pipes dynamically to always cover full screen width (including ultrawide fullscreen!)
-          const lastPipe = pipes[pipes.length - 1];
-          if (!lastPipe || lastPipe.x < vw + 120) {
-            const nextX = lastPipe ? lastPipe.x + PIPE_SPACING : vw + 80;
-            spawnPipe(nextX);
-          }
-
-          // Move pipes & check scoring / collisions
-          for (let i = pipes.length - 1; i >= 0; i--) {
-            const p = pipes[i];
-            p.x -= pipeSpeed * dt;
-
-            // Score check
-            if (!p.passed && p.x + PIPE_WIDTH * 0.5 < bird.x) {
-              p.passed = true;
-              score++;
-              sound.playScore();
-              popups.push({ x: bird.x + 8, y: bird.y - 26, text: '+1', life: 0.75 });
-              spawnParticles(
-                p.x + PIPE_WIDTH * 0.5,
-                p.topH + p.gap * 0.5,
-                8,
-                ['#ffd166', '#ffffff', '#80ffdb'],
-                40, 115, 2.5, 4.5
-              );
+    <!-- Sol Alt Köşe: Canlı Kamera Önizlemesi (PiP) & Hareket Göstergesi -->
+    <div id="pipContainer" class="fixed bottom-4 left-4 z-20 glass-panel p-2.5 rounded-2xl shadow-2xl w-44 sm:w-56 transition-all duration-300">
+        <div class="relative w-full aspect-[4/3] bg-slate-900 rounded-xl overflow-hidden border border-white/10">
+            <canvas id="pipCanvas" width="240" height="180" class="w-full h-full object-cover"></canvas>
+            
+            <!-- Kamera Durum Rozeti -->
+            <div id="camStatusBadge" class="absolute top-2 left-2 bg-slate-950/80 px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1.5">
+                <span id="camStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="camStatusText" class="text-slate-200">Kamera Bekleniyor</span>
+            </div>
+
+            <!-- Kafa Takibi Hedef Çizgisi (Sadece Kafa Takibi modunda görünür) -->
+            <div id="headTrackOverlay" class="hidden absolute inset-0 pointer-events-none">
+                <div id="headTargetLine" class="w-full h-0.5 bg-emerald-400/80 shadow-[0_0_8px_#34d399] absolute top-1/2 transition-all duration-75"></div>
+            </div>
+        </div>
+
+        <!-- Hareket Algılama Çubuğu (Motion Meter) -->
+        <div class="mt-2">
+            <div class="flex justify-between items-center text-[10px] font-bold text-slate-300 mb-1">
+                <span id="meterLabel">HAREKET ŞİDDETİ</span>
+                <span id="meterValue" class="text-yellow-400">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden relative p-0.5 border border-white/10">
+                <!-- Hareket Doluluk Barı -->
+                <div id="motionBar" class="h-full bg-gradient-to-r from-emerald-400 via-yellow-400 to-rose-500 rounded-full transition-all duration-75" style="width: 0%"></div>
+                <!-- Tetikleme Eşik Çizgisi (Threshold Marker) -->
+                <div id="thresholdMarker" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_6px_#fff]" style="left: 35%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ Alt Köşe: Hızlı İpucu / Klavye Yedek Bilgisi -->
+    <div id="fallbackHint" class="fixed bottom-4 right-4 z-10 hidden sm:block glass-panel px-3.5 py-2 rounded-xl text-[11px] text-slate-300 pointer-events-none">
+        💡 <span class="font-semibold text-white">Space</span> veya <span class="font-semibold text-white">Tıklama</span> ile de zıplayabilirsiniz
+    </div>
+
+    <!-- BAŞLANGIÇ / KALİBRASYON EKRANI (MODAL) -->
+    <div id="startModal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+        <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-yellow-400/30 text-center relative overflow-hidden">
+            <!-- Üst Dekoratif Şerit -->
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400/15 border border-yellow-400/30 text-yellow-300 text-xs font-bold mb-3">
+                <span>🎥 WEBCAM ARCADE EDITION</span>
+            </div>
+
+            <h1 class="font-arcade text-2xl sm:text-3xl text-yellow-400 leading-snug drop-shadow-[0_4px_0_rgba(180,83,9,1)] mb-2">
+                FLAPPY CAM
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm mb-5">
+                Ellerini çırp, kafanı salla veya başını yukarı-aşağı hareket ettirerek boruların arasından geç!
+            </p>
+
+            <!-- Kamera Durum Uyarısı (Hata veya Yedek Mod Bildirimi) -->
+            <div id="cameraAlertBox" class="hidden mb-4 p-3 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs text-left flex items-start gap-2.5">
+                <span class="text-base mt-0.5">⚠️</span>
+                <div id="cameraAlertText">
+                    Kamera erişimi bekleniyor. İzin vermezseniz klavye (Boşluk) veya fare ile oynayabilirsiniz.
+                </div>
+            </div>
+
+            <!-- Kontrol Modu Seçimi -->
+            <div class="text-left mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">1. Kontrol Modu Seçin</label>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="selectMotionMode" type="button" class="mode-select-btn active p-3 rounded-2xl border-2 border-yellow-400 bg-yellow-400/15 text-left transition">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-lg">👋</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-yellow-400 indicator"></span>
+                        </div>
+                        <div class="font-bold text-xs sm:text-sm text-white">Hareket Algılama</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5 leading-tight">El çırp veya ani hareket yap, kuş zıplasın.</div>
+                    </button>
+
+                    <button id="selectHeadMode" type="button" class="mode-select-btn p-3 rounded-2xl border-2 border-white/15 bg-slate-800/60 hover:bg-slate-800 text-left transition">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-lg">🙂</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-slate-600 indicator"></span>
+                        </div>
+                        <div class="font-bold text-xs sm:text-sm text-white">Kafa / Yüz Takibi</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5 leading-tight">Başını yukarı/aşağı hareket ettir, kuşu yönlendir.</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hassasiyet Ayarı -->
+            <div class="bg-slate-900/70 p-4 rounded-2xl border border-white/10 mb-6 text-left">
+                <div class="flex justify-between items-center mb-1.5">
+                    <label for="sensitivitySlider" id="sliderTitleLabel" class="text-xs font-bold text-slate-200">
+                        2. Hareket Hassasiyeti (Eşik Değeri)
+                    </label>
+                    <span id="sensitivityValueText" class="text-xs font-arcade text-yellow-400">65%</span>
+                </div>
+                <input id="sensitivitySlider" type="range" min="15" max="90" value="65" class="w-full">
+                <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                    <span id="sliderMinDesc">Düşük (Büyük hareket gerekir)</span>
+                    <span id="sliderMaxDesc">Yüksek (Küçük hareket yeter)</span>
+                </div>
+            </div>
+
+            <!-- Başlat Butonları -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="enableCamBtn" class="hidden flex-1 py-3.5 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm transition shadow-lg">
+                    📷 Kamerayı Etkinleştir
+                </button>
+                <button id="startGameBtn" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-arcade text-sm sm:text-base btn-green">
+                    OYUNA BAŞLA ▶
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OYUN BİTTİ (GAME OVER) EKRANI -->
+    <div id="gameOverModal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-panel max-w-md w-full rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-rose-500/40 text-center">
+            <div class="text-4xl mb-2">💥</div>
+            <h2 class="font-arcade text-2xl sm:text-3xl text-rose-400 drop-shadow-[0_4px_0_rgba(136,19,55,1)] mb-6">
+                OYUN BİTTİ
+            </h2>
+
+            <!-- Skor Kartı -->
+            <div class="grid grid-cols-2 gap-3 bg-slate-900/80 p-4 rounded-2xl border border-white/10 mb-6">
+                <div class="p-2 border-r border-white/10">
+                    <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-1">Skorun</div>
+                    <div id="finalScore" class="font-arcade text-2xl sm:text-3xl text-white">0</div>
+                </div>
+                <div class="p-2">
+                    <div class="text-[11px] uppercase tracking-wider text-yellow-400 font-bold mb-1">En İyi Skor</div>
+                    <div id="finalBestScore" class="font-arcade text-2xl sm:text-3xl text-yellow-400">0</div>
+                </div>
+            </div>
+
+            <div id="newRecordBadge" class="hidden mb-5 py-1.5 px-4 rounded-full bg-yellow-400/20 border border-yellow-400 text-yellow-300 text-xs font-bold animate-bounce">
+                🎉 YENİ REKOR KIRDINI! 🎉
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="backToSettingsBtn" class="py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-white/15 transition">
+                    ⚙️ Ayarlar
+                </button>
+                <button id="restartGameBtn" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-arcade text-xs sm:text-sm btn-arcade">
+                    TEKRAR OYNA ↻
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * KAMERALI FLAPPY BIRD - WEB AUDIO API SES SENTEZLEYİCİ
+         * Harici ses dosyası gerektirmeden retro arcade ses efektleri üretir.
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
             }
 
-            // Collision check: top pipe shaft + cap, bottom pipe shaft + cap
-            const bottomY = p.topH + p.gap;
-            const hitTopShaft = circleRectCollide(
-              bird.x, bird.y, BIRD_HIT_RADIUS,
-              p.x, -200, PIPE_WIDTH, p.topH + 200
-            );
-            const hitTopCap = circleRectCollide(
-              bird.x, bird.y, BIRD_HIT_RADIUS,
-              p.x - PIPE_CAP_OVERHANG, p.topH - PIPE_CAP_HEIGHT,
-              PIPE_WIDTH + PIPE_CAP_OVERHANG * 2, PIPE_CAP_HEIGHT
-            );
-            const hitBotShaft = circleRectCollide(
-              bird.x, bird.y, BIRD_HIT_RADIUS,
-              p.x, bottomY, PIPE_WIDTH, PLAY_HEIGHT - bottomY
-            );
-            const hitBotCap = circleRectCollide(
-              bird.x, bird.y, BIRD_HIT_RADIUS,
-              p.x - PIPE_CAP_OVERHANG, bottomY,
-              PIPE_WIDTH + PIPE_CAP_OVERHANG * 2, PIPE_CAP_HEIGHT
-            );
-
-            if (hitTopShaft || hitTopCap || hitBotShaft || hitBotCap) {
-              triggerCrash();
-              return;
-            }
-
-            if (p.x + PIPE_WIDTH + 30 < 0) {
-              pipes.splice(i, 1);
-            }
-          }
-
-          // Ground collision
-          if (bird.y + BIRD_HIT_RADIUS >= PLAY_HEIGHT) {
-            bird.y = PLAY_HEIGHT - BIRD_HIT_RADIUS;
-            triggerCrash();
-          }
-          return;
-        }
-
-        if (state === STATE.DYING) {
-          bird.vy = Math.min(MAX_FALL_SPEED * 1.15, bird.vy + GRAVITY * 1.15 * dt);
-          bird.y += bird.vy * dt;
-          bird.angle = Math.min(Math.PI * 0.5, bird.angle + dt * 6.5);
-
-          if (bird.y + BIRD_HIT_RADIUS >= PLAY_HEIGHT) {
-            bird.y = PLAY_HEIGHT - BIRD_HIT_RADIUS;
-            bird.vy = 0;
-            showGameOver();
-          }
-        }
-      }
-
-      // ============================================================
-      // RENDERING HELPERS
-      // ============================================================
-      function lerp(a, b, t) {
-        return a + (b - a) * t;
-      }
-
-      function lerpRGB(c1, c2, t) {
-        const r = Math.round(lerp(c1[0], c2[0], t));
-        const g = Math.round(lerp(c1[1], c2[1], t));
-        const b = Math.round(lerp(c1[2], c2[2], t));
-        return `rgb(${r}, ${g}, ${b})`;
-      }
-
-      function getCurrentSkyBlend() {
-        const idx = Math.floor(themeProgress) % SKY_THEMES.length;
-        const nextIdx = (idx + 1) % SKY_THEMES.length;
-        const frac = themeProgress - Math.floor(themeProgress);
-        return { a: SKY_THEMES[idx], b: SKY_THEMES[nextIdx], t: frac };
-      }
-
-      function drawSkyAndBackdrop() {
-        const { a, b, t } = getCurrentSkyBlend();
-
-        // Sky gradient
-        const grad = ctx.createLinearGradient(0, 0, 0, PLAY_HEIGHT);
-        grad.addColorStop(0, lerpRGB(a.top, b.top, t));
-        grad.addColorStop(0.58, lerpRGB(a.mid, b.mid, t));
-        grad.addColorStop(1, lerpRGB(a.bot, b.bot, t));
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, vw, PLAY_HEIGHT);
-
-        // Twinkling stars (Sunset / Night)
-        const starAlpha = lerp(a.starAlpha, b.starAlpha, t);
-        if (starAlpha > 0.02) {
-          ctx.save();
-          for (const s of stars) {
-            const twinkle = 0.55 + 0.45 * Math.sin(timeElapsed * s.speed + s.phase);
-            ctx.fillStyle = `rgba(255, 252, 232, ${(starAlpha * twinkle).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(s.x * vw, s.y * PLAY_HEIGHT, s.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        }
-
-        // Sun / Moon celestial body
-        const celX = vw * 0.78;
-        const celY = lerp(a.sunY, b.sunY, t);
-        const nightBlend = lerp(a.isNight ? 1 : 0, b.isNight ? 1 : 0, t);
-
-        ctx.save();
-        const halo = ctx.createRadialGradient(celX, celY, 10, celX, celY, 85);
-        if (nightBlend > 0.5) {
-          halo.addColorStop(0, 'rgba(230, 240, 255, 0.55)');
-          halo.addColorStop(1, 'rgba(230, 240, 255, 0)');
-        } else {
-          halo.addColorStop(0, 'rgba(255, 244, 179, 0.75)');
-          halo.addColorStop(1, 'rgba(255, 210, 120, 0)');
-        }
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(celX, celY, 85, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = nightBlend > 0.5 ? '#f5f8ff' : '#fff6c2';
-        ctx.beginPath();
-        ctx.arc(celX, celY, 30, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Crescent shadow when night
-        if (nightBlend > 0.5) {
-          ctx.fillStyle = lerpRGB(a.top, b.top, t);
-          ctx.beginPath();
-          ctx.arc(celX + 11, celY - 6, 25, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-
-        // Parallax Clouds
-        const cloudAlpha = lerp(a.cloudAlpha, b.cloudAlpha, t);
-        ctx.save();
-        ctx.fillStyle = `rgba(255, 255, 255, ${cloudAlpha.toFixed(3)})`;
-        const span = 1710;
-        for (const c of clouds) {
-          let cx = ((c.x - cloudOffset) % span + span) % span - 140;
-          while (cx < vw + 140) {
-            drawCloud(cx, c.y, c.scale);
-            cx += span;
-          }
-        }
-        ctx.restore();
-
-        // Parallax City Skyline
-        const cityCol = lerpRGB(a.cityColor, b.cityColor, t);
-        const winCol = lerpRGB(a.cityWindow, b.cityWindow, t);
-        const citySpan = 1400;
-        ctx.save();
-        for (const bld of buildings) {
-          let bx = ((bld.x - cityOffset) % citySpan + citySpan) % citySpan - 90;
-          while (bx < vw + 90) {
-            const by = PLAY_HEIGHT - bld.h - 22;
-            ctx.fillStyle = cityCol;
-            ctx.fillRect(bx, by, bld.w, bld.h + 22);
-
-            if (bld.windows) {
-              ctx.fillStyle = winCol;
-              ctx.globalAlpha = 0.45;
-              for (let wy = by + 10; wy < PLAY_HEIGHT - 38; wy += 16) {
-                for (let wx = bx + 7; wx < bx + bld.w - 10; wx += 11) {
-                  ctx.fillRect(wx, wy, 5, 7);
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
                 }
-              }
-              ctx.globalAlpha = 1;
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
             }
-            bx += citySpan;
-          }
-        }
-        ctx.restore();
 
-        // Rolling Bushes (2 parallax layers)
-        const bushBack = lerpRGB(a.bushBack, b.bushBack, t);
-        const bushFront = lerpRGB(a.bushFront, b.bushFront, t);
-        drawBushLayer(PLAY_HEIGHT - 22, 42, bushOffset * 0.55, bushBack);
-        drawBushLayer(PLAY_HEIGHT - 6, 32, bushOffset, bushFront);
-      }
+            playFlap() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
 
-      function drawCloud(x, y, s) {
-        ctx.beginPath();
-        ctx.arc(x, y, 22 * s, 0, Math.PI * 2);
-        ctx.arc(x + 22 * s, y - 9 * s, 26 * s, 0, Math.PI * 2);
-        ctx.arc(x + 48 * s, y - 2 * s, 21 * s, 0, Math.PI * 2);
-        ctx.arc(x + 25 * s, y + 6 * s, 20 * s, 0, Math.PI * 2);
-        ctx.fill();
-      }
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(340, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(620, this.ctx.currentTime + 0.11);
 
-      function drawBushLayer(baseY, radius, offset, color) {
-        ctx.fillStyle = color;
-        const step = radius * 1.5;
-        const start = -(offset % step) - step;
-        ctx.beginPath();
-        ctx.moveTo(0, PLAY_HEIGHT + 4);
-        for (let x = start; x < vw + step * 2; x += step) {
-          ctx.arc(x, baseY, radius, Math.PI, 0, false);
-        }
-        ctx.lineTo(vw + step, PLAY_HEIGHT + 4);
-        ctx.closePath();
-        ctx.fill();
-      }
+                gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.11);
 
-      function drawPipeRect(x, y, w, h) {
-        if (h <= 0) return;
-        const grad = ctx.createLinearGradient(x, 0, x + w, 0);
-        grad.addColorStop(0, '#449e32');
-        grad.addColorStop(0.18, '#8be854');
-        grad.addColorStop(0.32, '#b9ff7c');
-        grad.addColorStop(0.55, '#68c93f');
-        grad.addColorStop(0.84, '#3e922d');
-        grad.addColorStop(1, '#28661e');
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.12);
+            }
 
-        ctx.fillStyle = grad;
-        ctx.fillRect(x, y, w, h);
+            playScore() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
 
-        // Crisp dark outline
-        ctx.strokeStyle = '#263a1e';
-        ctx.lineWidth = 2.6;
-        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      }
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(987.77, now); // B5
+                osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
 
-      function drawPipes() {
-        for (const p of pipes) {
-          const capW = PIPE_WIDTH + PIPE_CAP_OVERHANG * 2;
-          const capX = p.x - PIPE_CAP_OVERHANG;
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
 
-          // Top pipe shaft + cap
-          drawPipeRect(p.x, -4, PIPE_WIDTH, p.topH - PIPE_CAP_HEIGHT + 6);
-          drawPipeRect(capX, p.topH - PIPE_CAP_HEIGHT, capW, PIPE_CAP_HEIGHT);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.29);
+            }
 
-          // Subtle rim shadow under top cap
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-          ctx.fillRect(p.x + 2, p.topH - PIPE_CAP_HEIGHT - 5, PIPE_WIDTH - 4, 5);
+            playCrash() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
 
-          // Bottom pipe shaft + cap
-          const botY = p.topH + p.gap;
-          drawPipeRect(p.x, botY + PIPE_CAP_HEIGHT - 2, PIPE_WIDTH, PLAY_HEIGHT - (botY + PIPE_CAP_HEIGHT) + 4);
-          drawPipeRect(capX, botY, capW, PIPE_CAP_HEIGHT);
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.exponentialRampToValueAtTime(45, now + 0.35);
 
-          // Subtle shadow under bottom cap
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-          ctx.fillRect(p.x + 2, botY + PIPE_CAP_HEIGHT, PIPE_WIDTH - 4, 6);
-        }
-      }
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
 
-      function drawGround() {
-        const y = PLAY_HEIGHT;
-
-        // Soil body
-        const soilGrad = ctx.createLinearGradient(0, y + 20, 0, VIRTUAL_HEIGHT);
-        soilGrad.addColorStop(0, '#e5d495');
-        soilGrad.addColorStop(1, '#c9b16a');
-        ctx.fillStyle = soilGrad;
-        ctx.fillRect(0, y + 20, vw, GROUND_HEIGHT - 20);
-
-        // Subtle dirt speckles
-        ctx.fillStyle = 'rgba(138, 108, 52, 0.22)';
-        const tileW = 48;
-        const startX = -groundOffset - tileW;
-        for (let x = startX; x < vw + tileW; x += tileW) {
-          ctx.fillRect(x + 10, y + 36, 12, 4);
-          ctx.fillRect(x + 28, y + 54, 9, 4);
-          ctx.fillRect(x + 6, y + 72, 16, 4);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.36);
+            }
         }
 
-        // Iconic green striped grass trim
-        ctx.fillStyle = '#73d445';
-        ctx.fillRect(0, y, vw, 20);
+        /**
+         * KAMERA VE GÖRÜNTÜ İŞLEME MOTORU
+         * Hem Kare Farkı (Motion Detection) hem de Ten Rengi / Kafa Dikey Takibi sağlar.
+         */
+        class WebcamTracker {
+            constructor(videoEl, motionCanvasEl, pipCanvasEl) {
+                this.video = videoEl;
+                this.motionCanvas = motionCanvasEl;
+                this.motionCtx = motionCanvasEl.getContext('2d', { willReadFrequently: true });
+                this.pipCanvas = pipCanvasEl;
+                this.pipCtx = pipCanvasEl.getContext('2d');
 
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, y, vw, 20);
-        ctx.clip();
+                this.isReady = false;
+                this.stream = null;
+                this.prevFrame = null;
 
-        ctx.fillStyle = '#53b02e';
-        const stripeW = 24;
-        const stripeStart = -(groundOffset % (stripeW * 2)) - stripeW * 2;
-        for (let x = stripeStart; x < vw + stripeW * 2; x += stripeW * 2) {
-          ctx.beginPath();
-          ctx.moveTo(x, y + 20);
-          ctx.lineTo(x + 12, y);
-          ctx.lineTo(x + 12 + stripeW, y);
-          ctx.lineTo(x + stripeW, y + 20);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.restore();
+                // Ölçüm değerleri
+                this.motionLevel = 0; // 0 - 100 arası hareket şiddeti
+                this.headY = 0.5;     // 0.0 (en üst) - 1.0 (en alt) normalize Y konumu
+                this.smoothedHeadY = 0.5;
+                this.faceDetected = false;
+                this.lastTriggerTime = 0;
+            }
 
-        // Top & bottom grass borders
-        ctx.fillStyle = '#a5f56e';
-        ctx.fillRect(0, y + 2, vw, 3);
+            async start() {
+                try {
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        throw new Error('Tarayıcınız kamera erişimini desteklemiyor.');
+                    }
 
-        ctx.fillStyle = '#2d4722';
-        ctx.fillRect(0, y, vw, 2.5);
-        ctx.fillRect(0, y + 19, vw, 2.5);
-      }
+                    this.stream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            width: { ideal: 640 },
+                            height: { ideal: 480 },
+                            facingMode: 'user'
+                        },
+                        audio: false
+                    });
 
-      function drawBird() {
-        ctx.save();
-        ctx.translate(bird.x, bird.y);
-        ctx.rotate(bird.angle);
+                    this.video.srcObject = this.stream;
+                    await new Promise((resolve) => {
+                        this.video.onloadedmetadata = () => {
+                            this.video.play();
+                            resolve();
+                        };
+                    });
 
-        const dead = state === STATE.DYING || state === STATE.GAMEOVER;
+                    this.isReady = true;
+                    return { success: true };
+                } catch (err) {
+                    console.warn('Kamera başlatılamadı:', err);
+                    this.isReady = false;
+                    return {
+                        success: false,
+                        message: err.name === 'NotAllowedError'
+                            ? 'Kamera izni reddedildi. Klavye (Space) veya fare tıklaması ile oynayabilirsiniz.'
+                            : 'Kamera bulunamadı veya kullanımda. Klavye (Space) veya fare ile oynayabilirsiniz.'
+                    };
+                }
+            }
 
-        // Body drop shadow glow
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 4;
+            /**
+             * Her karede görüntüyü analiz eder:
+             * 1. Piksel farkı ile hareket şiddetini hesaplar.
+             * 2. YCbCr renk uzayı ten rengi filtresi ile kullanıcının baş/yüz merkezini (Y ekseni) bulur.
+             */
+            processFrame(controlMode) {
+                if (!this.isReady || this.video.readyState < 2) {
+                    this.drawPlaceholderPip();
+                    return;
+                }
 
-        // Main plump body
-        const bodyGrad = ctx.createRadialGradient(-4, -6, 3, 0, 0, 21);
-        bodyGrad.addColorStop(0, '#fff394');
-        bodyGrad.addColorStop(0.55, '#ffd147');
-        bodyGrad.addColorStop(1, '#e8931a');
-        ctx.fillStyle = bodyGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 19.5, 15.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+                const w = this.motionCanvas.width;  // 80
+                const h = this.motionCanvas.height; // 60
 
-        // Belly patch
-        ctx.fillStyle = '#fff5cc';
-        ctx.beginPath();
-        ctx.ellipse(-2, 6, 12, 7.5, 0.1, 0, Math.PI * 2);
-        ctx.fill();
+                // Aynalanmış (mirrored) görüntüyü küçük analiz canvas'ına çiz
+                this.motionCtx.save();
+                this.motionCtx.scale(-1, 1);
+                this.motionCtx.drawImage(this.video, -w, 0, w, h);
+                this.motionCtx.restore();
 
-        // Body outline
-        ctx.strokeStyle = '#3a2330';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 19.5, 15.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
+                const frameData = this.motionCtx.getImageData(0, 0, w, h).data;
 
-        // Tail feathers
-        ctx.fillStyle = '#e8931a';
-        ctx.beginPath();
-        ctx.moveTo(-18, -3);
-        ctx.lineTo(-26, -8);
-        ctx.lineTo(-23, 0);
-        ctx.lineTo(-26, 6);
-        ctx.lineTo(-17, 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+                // --- 1. HAREKET ALGILAMA (MOTION DETECTION) ---
+                let diffPixels = 0;
+                let totalMotionScore = 0;
 
-        // Animated Wing
-        const wingFlap = dead ? 0.35 : Math.sin(bird.wingPhase) * (0.48 + bird.flapBoost * 0.3);
-        ctx.save();
-        ctx.translate(-5, 1);
-        ctx.rotate(wingFlap);
-        ctx.fillStyle = '#fff6cf';
-        ctx.beginPath();
-        ctx.ellipse(-2, 1, 10.5, 6.8, -0.15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#3a2330';
-        ctx.lineWidth = 2.3;
-        ctx.stroke();
-        ctx.restore();
+                if (this.prevFrame) {
+                    for (let i = 0; i < frameData.length; i += 4) {
+                        const rDiff = Math.abs(frameData[i] - this.prevFrame[i]);
+                        const gDiff = Math.abs(frameData[i + 1] - this.prevFrame[i + 1]);
+                        const bDiff = Math.abs(frameData[i + 2] - this.prevFrame[i + 2]);
+                        const avgDiff = (rDiff + gDiff + bDiff) / 3;
 
-        // Eye
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.ellipse(8.5, -4.5, 6.2, 6.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#3a2330';
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
+                        if (avgDiff > 26) { // Gürültü eşiği
+                            diffPixels++;
+                            totalMotionScore += avgDiff;
+                        }
+                    }
+                }
 
-        if (dead) {
-          // X-eye on crash
-          ctx.strokeStyle = '#3a2330';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(6.5, -7);
-          ctx.lineTo(11.5, -2);
-          ctx.moveTo(11.5, -7);
-          ctx.lineTo(6.5, -2);
-          ctx.stroke();
-        } else {
-          // Pupil + sparkle
-          ctx.fillStyle = '#1b141a';
-          ctx.beginPath();
-          ctx.arc(10.8, -4.2, 2.7, 0, Math.PI * 2);
-          ctx.fill();
+                // Mevcut kareyi bir sonraki kıyaslama için sakla
+                this.prevFrame = new Uint8ClampedArray(frameData);
 
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(11.7, -5.4, 1.1, 0, Math.PI * 2);
-          ctx.fill();
-        }
+                // 0 - 100 aralığına normalize et
+                const pixelRatio = (diffPixels / (w * h)) * 100;
+                const rawMotion = Math.min(100, pixelRatio * 3.8);
+                // Yumuşatma (smoothing)
+                this.motionLevel = this.motionLevel * 0.45 + rawMotion * 0.55;
 
-        // Beak (upper + lower)
-        ctx.fillStyle = '#ff6b35';
-        ctx.beginPath();
-        ctx.moveTo(14, -1);
-        ctx.quadraticCurveTo(27, -1, 27, 3.2);
-        ctx.quadraticCurveTo(21, 5.5, 13.5, 4.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+                // --- 2. KAFA / TEN RENGİ DİKEY POZİSYON TAKİBİ ---
+                let sumY = 0;
+                let skinCount = 0;
 
-        ctx.fillStyle = '#e64d20';
-        ctx.beginPath();
-        ctx.moveTo(14, 4.5);
-        ctx.quadraticCurveTo(23.5, 4.5, 24.5, 7.6);
-        ctx.quadraticCurveTo(18, 9.8, 13, 7.6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+                // Üst ve orta bölgede yüz/ten rengi piksellerini tara
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const idx = (y * w + x) * 4;
+                        const r = frameData[idx];
+                        const g = frameData[idx + 1];
+                        const b = frameData[idx + 2];
 
-        ctx.restore();
-      }
+                        // RGB -> YCbCr dönüşümü (Işık değişimlerine dayanıklı ten rengi tespiti)
+                        const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+                        const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
 
-      function drawParticlesAndPopups() {
-        for (const p of particles) {
-          const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
-          ctx.globalAlpha = alpha;
-          ctx.fillStyle = p.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
+                        if (r > 75 && g > 40 && b > 20 &&
+                            r > g && r > b && Math.abs(r - g) > 12 &&
+                            cr >= 133 && cr <= 178 && cb >= 77 && cb <= 127) {
+                            // Üstteki piksellere (kafa bölgesi) biraz daha fazla ağırlık ver
+                            const weight = (h - y) / h + 0.5;
+                            sumY += y * weight;
+                            skinCount += weight;
+                        }
+                    }
+                }
 
-        for (const pop of popups) {
-          const alpha = Math.max(0, Math.min(1, pop.life / 0.75));
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.font = '900 22px "Segoe UI", system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.lineWidth = 4;
-          ctx.strokeStyle = '#3a2330';
-          ctx.strokeText(pop.text, pop.x, pop.y);
-          ctx.fillStyle = '#ffd166';
-          ctx.fillText(pop.text, pop.x, pop.y);
-          ctx.restore();
-        }
-      }
+                if (skinCount > 25) {
+                    this.faceDetected = true;
+                    const rawY = (sumY / skinCount) / h; // 0 (üst) - 1 (alt)
+                    // Kullanıcının rahat hareket alanı için orta bandı (0.20 - 0.80) tam ekrana (0 - 1) ölçekle
+                    const mappedY = Math.max(0, Math.min(1, (rawY - 0.18) / 0.64));
+                    this.smoothedHeadY = this.smoothedHeadY * 0.72 + mappedY * 0.28;
+                    this.headY = this.smoothedHeadY;
+                } else {
+                    this.faceDetected = false;
+                }
 
-      function drawLiveScore() {
-        if (state !== STATE.PLAYING && state !== STATE.PAUSED && state !== STATE.DYING) return;
-        const text = String(score);
-        ctx.save();
-        ctx.font = '900 58px "Segoe UI", system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
+                // --- 3. PIP ÖNİZLEME CANVAS'INI ÇİZ ---
+                this.drawPipPreview(controlMode);
+            }
 
-        // Drop shadow
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-        ctx.fillText(text, vw * 0.5, 32);
+            drawPipPreview(controlMode) {
+                const pw = this.pipCanvas.width;
+                const ph = this.pipCanvas.height;
 
-        // Crisp dark stroke + bright white fill
-        ctx.lineWidth = 8;
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#3a2330';
-        ctx.strokeText(text, vw * 0.5, 26);
+                this.pipCtx.save();
+                this.pipCtx.scale(-1, 1);
+                this.pipCtx.drawImage(this.video, -pw, 0, pw, ph);
+                this.pipCtx.restore();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(text, vw * 0.5, 26);
-        ctx.restore();
-      }
+                // Hafif karartma filtresi
+                this.pipCtx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+                this.pipCtx.fillRect(0, 0, pw, ph);
 
-      function render() {
-        const scale = canvas.height / VIRTUAL_HEIGHT;
+                if (controlMode === 'head') {
+                    // Kafa takip çizgisi ve göstergesi
+                    const yPos = this.headY * ph;
+                    this.pipCtx.strokeStyle = this.faceDetected ? '#34d399' : '#f59e0b';
+                    this.pipCtx.lineWidth = 2;
+                    this.pipCtx.setLineDash([5, 4]);
+                    this.pipCtx.beginPath();
+                    this.pipCtx.moveTo(0, yPos);
+                    this.pipCtx.lineTo(pw, yPos);
+                    this.pipCtx.stroke();
+                    this.pipCtx.setLineDash([]);
 
-        ctx.save();
-        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+                    // Merkez nişangahı
+                    this.pipCtx.fillStyle = this.faceDetected ? '#34d399' : '#f59e0b';
+                    this.pipCtx.beginPath();
+                    this.pipCtx.arc(pw / 2, yPos, 6, 0, Math.PI * 2);
+                    this.pipCtx.fill();
+                }
+            }
 
-        // Screen shake on hit
-        if (shakeTime > 0) {
-          const mag = (shakeTime / 0.28) * 9;
-          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+            drawPlaceholderPip() {
+                const pw = this.pipCanvas.width;
+                const ph = this.pipCanvas.height;
+                this.pipCtx.fillStyle = '#0f172a';
+                this.pipCtx.fillRect(0, 0, pw, ph);
+                this.pipCtx.fillStyle = '#64748b';
+                this.pipCtx.font = 'bold 12px Inter, sans-serif';
+                this.pipCtx.textAlign = 'center';
+                this.pipCtx.fillText('Kamera Kapalı / Yedek Mod', pw / 2, ph / 2);
+            }
         }
 
-        drawSkyAndBackdrop();
-        drawPipes();
-        drawGround();
-        drawBird();
-        drawParticlesAndPopups();
-        drawLiveScore();
+        /**
+         * ANA FLAPPY BIRD OYUN MOTORU
+         */
+        class FlappyCamGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.sound = new SoundFX();
+                this.tracker = new WebcamTracker(
+                    document.getElementById('webcamVideo'),
+                    document.getElementById('motionCanvas'),
+                    document.getElementById('pipCanvas')
+                );
 
-        // Hit flash
-        if (flashAlpha > 0) {
-          ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha.toFixed(3)})`;
-          ctx.fillRect(-20, -20, vw + 40, VIRTUAL_HEIGHT + 40);
+                // Oyun Durumları: 'START', 'PLAYING', 'GAMEOVER'
+                this.state = 'START';
+                this.controlMode = 'motion'; // 'motion' veya 'head'
+                this.sensitivity = 65;       // 15 - 90 arası
+                this.showBgCamera = true;    // Arka planda saydam kamera görüntüsü
+
+                // Skorlar
+                this.score = 0;
+                this.bestScore = parseInt(localStorage.getItem('flappyCamBestScore') || '0', 10);
+
+                // Kuş Nesnesi
+                this.bird = {
+                    x: 0,
+                    y: 0,
+                    radius: 20,
+                    velocity: 0,
+                    gravity: 0.42,
+                    jumpStrength: -7.8,
+                    rotation: 0,
+                    wingAngle: 0,
+                    flapCooldown: 0
+                };
+
+                // Borular ve Arka Plan Öğeleri
+                this.pipes = [];
+                this.clouds = [];
+                this.particles = [];
+                this.groundOffset = 0;
+                this.pipeSpawnTimer = 0;
+
+                // Zamanlama (60 FPS Sabit Fizik Adımı)
+                this.lastTime = 0;
+                this.accumulator = 0;
+                this.fixedStep = 1000 / 60;
+
+                this.initElements();
+                this.bindEvents();
+                this.resize();
+                this.initClouds();
+                this.updateUI();
+            }
+
+            initElements() {
+                this.els = {
+                    startModal: document.getElementById('startModal'),
+                    gameOverModal: document.getElementById('gameOverModal'),
+                    liveScoreContainer: document.getElementById('liveScoreContainer'),
+                    liveScore: document.getElementById('liveScore'),
+                    bestScoreDisplay: document.getElementById('bestScoreDisplay'),
+                    finalScore: document.getElementById('finalScore'),
+                    finalBestScore: document.getElementById('finalBestScore'),
+                    newRecordBadge: document.getElementById('newRecordBadge'),
+                    camStatusDot: document.getElementById('camStatusDot'),
+                    camStatusText: document.getElementById('camStatusText'),
+                    cameraAlertBox: document.getElementById('cameraAlertBox'),
+                    cameraAlertText: document.getElementById('cameraAlertText'),
+                    enableCamBtn: document.getElementById('enableCamBtn'),
+                    motionBar: document.getElementById('motionBar'),
+                    thresholdMarker: document.getElementById('thresholdMarker'),
+                    meterLabel: document.getElementById('meterLabel'),
+                    meterValue: document.getElementById('meterValue'),
+                    sensitivitySlider: document.getElementById('sensitivitySlider'),
+                    sensitivityValueText: document.getElementById('sensitivityValueText'),
+                    sliderTitleLabel: document.getElementById('sliderTitleLabel'),
+                    sliderMinDesc: document.getElementById('sliderMinDesc'),
+                    sliderMaxDesc: document.getElementById('sliderMaxDesc'),
+                    selectMotionMode: document.getElementById('selectMotionMode'),
+                    selectHeadMode: document.getElementById('selectHeadMode'),
+                    modeBadgeIcon: document.getElementById('modeBadgeIcon'),
+                    modeBadgeText: document.getElementById('modeBadgeText'),
+                    toggleSoundBtn: document.getElementById('toggleSoundBtn'),
+                    toggleBgCamBtn: document.getElementById('toggleBgCamBtn'),
+                    bgCamIcon: document.getElementById('bgCamIcon')
+                };
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.resize());
+
+                // Klavye ve Fare/Dokunmatik Yedek Kontrolleri
+                window.addEventListener('keydown', (e) => {
+                    if (e.code === 'Space' || e.code === 'ArrowUp') {
+                        e.preventDefault();
+                        if (this.state === 'PLAYING') {
+                            this.flap();
+                        } else if (this.state === 'GAMEOVER') {
+                            this.startGame();
+                        }
+                    }
+                });
+
+                this.canvas.addEventListener('pointerdown', (e) => {
+                    if (this.state === 'PLAYING') {
+                        this.flap();
+                    }
+                });
+
+                // Mod Seçimi Butonları
+                this.els.selectMotionMode.addEventListener('click', () => this.setControlMode('motion'));
+                this.els.selectHeadMode.addEventListener('click', () => this.setControlMode('head'));
+
+                // Hassasiyet Kaydırıcısı
+                this.els.sensitivitySlider.addEventListener('input', (e) => {
+                    this.sensitivity = parseInt(e.target.value, 10);
+                    this.updateSensitivityUI();
+                });
+
+                // Oyun Başlatma / Yeniden Başlatma
+                document.getElementById('startGameBtn').addEventListener('click', () => {
+                    this.sound.init();
+                    this.startGame();
+                });
+
+                document.getElementById('restartGameBtn').addEventListener('click', () => {
+                    this.sound.init();
+                    this.startGame();
+                });
+
+                document.getElementById('backToSettingsBtn').addEventListener('click', () => {
+                    this.state = 'START';
+                    this.els.gameOverModal.classList.add('hidden');
+                    this.els.startModal.classList.remove('hidden');
+                    this.els.liveScoreContainer.classList.add('hidden');
+                });
+
+                document.getElementById('openSettingsBtn').addEventListener('click', () => {
+                    this.state = 'START';
+                    this.els.gameOverModal.classList.add('hidden');
+                    this.els.startModal.classList.remove('hidden');
+                    this.els.liveScoreContainer.classList.add('hidden');
+                });
+
+                // Kamerayı Manuel Etkinleştirme
+                this.els.enableCamBtn.addEventListener('click', () => this.initCamera());
+
+                // Ses Aç/Kapat
+                this.els.toggleSoundBtn.addEventListener('click', () => {
+                    this.sound.enabled = !this.sound.enabled;
+                    this.els.toggleSoundBtn.textContent = this.sound.enabled ? '🔊' : '🔇';
+                });
+
+                // Arka Plan Kamerası Aç/Kapat
+                this.els.toggleBgCamBtn.addEventListener('click', () => {
+                    this.showBgCamera = !this.showBgCamera;
+                    this.els.bgCamIcon.textContent = this.showBgCamera ? '👁️' : '🙈';
+                });
+            }
+
+            async initCamera() {
+                this.els.camStatusText.textContent = 'Bağlanıyor...';
+                this.els.camStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+
+                const result = await this.tracker.start();
+                if (result.success) {
+                    this.els.camStatusText.textContent = 'Kamera Aktif';
+                    this.els.camStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    this.els.cameraAlertBox.classList.add('hidden');
+                    this.els.enableCamBtn.classList.add('hidden');
+                } else {
+                    this.els.camStatusText.textContent = 'Yedek Mod (Klavye)';
+                    this.els.camStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                    this.els.cameraAlertBox.classList.remove('hidden');
+                    this.els.cameraAlertText.textContent = result.message;
+                    this.els.enableCamBtn.classList.remove('hidden');
+                }
+            }
+
+            setControlMode(mode) {
+                this.controlMode = mode;
+                const isMotion = mode === 'motion';
+
+                // Kart stillerini güncelle
+                this.els.selectMotionMode.className = isMotion
+                    ? 'mode-select-btn active p-3 rounded-2xl border-2 border-yellow-400 bg-yellow-400/15 text-left transition'
+                    : 'mode-select-btn p-3 rounded-2xl border-2 border-white/15 bg-slate-800/60 hover:bg-slate-800 text-left transition';
+
+                this.els.selectHeadMode.className = !isMotion
+                    ? 'mode-select-btn active p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-400/15 text-left transition'
+                    : 'mode-select-btn p-3 rounded-2xl border-2 border-white/15 bg-slate-800/60 hover:bg-slate-800 text-left transition';
+
+                this.els.selectMotionMode.querySelector('.indicator').className =
+                    `w-2.5 h-2.5 rounded-full indicator ${isMotion ? 'bg-yellow-400' : 'bg-slate-600'}`;
+                this.els.selectHeadMode.querySelector('.indicator').className =
+                    `w-2.5 h-2.5 rounded-full indicator ${!isMotion ? 'bg-emerald-400' : 'bg-slate-600'}`;
+
+                // Üst rozeti güncelle
+                this.els.modeBadgeIcon.textContent = isMotion ? '👋' : '🙂';
+                this.els.modeBadgeText.textContent = isMotion ? 'Hareket (Zıpla)' : 'Kafa Takibi';
+                this.els.modeBadgeText.className = isMotion ? 'text-xs font-bold text-yellow-300' : 'text-xs font-bold text-emerald-300';
+
+                this.updateSensitivityUI();
+            }
+
+            updateSensitivityUI() {
+                this.els.sensitivityValueText.textContent = `${this.sensitivity}%`;
+                if (this.controlMode === 'motion') {
+                    this.els.sliderTitleLabel.textContent = '2. Hareket Hassasiyeti';
+                    this.els.sliderMinDesc.textContent = 'Düşük (Büyük hareket gerekir)';
+                    this.els.sliderMaxDesc.textContent = 'Yüksek (Küçük hareket yeter)';
+                    this.els.meterLabel.textContent = 'HAREKET ŞİDDETİ';
+                    // Yüksek hassasiyet = düşük tetikleme eşiği
+                    const threshold = this.getMotionThreshold();
+                    this.els.thresholdMarker.style.display = 'block';
+                    this.els.thresholdMarker.style.left = `${threshold}%`;
+                } else {
+                    this.els.sliderTitleLabel.textContent = '2. Kafa Takip Yumuşaklığı / Tepki';
+                    this.els.sliderMinDesc.textContent = 'Yavaş / Yumuşak';
+                    this.els.sliderMaxDesc.textContent = 'Hızlı / Keskin';
+                    this.els.meterLabel.textContent = 'KAFA DİKEY KONUMU';
+                    this.els.thresholdMarker.style.display = 'none';
+                }
+            }
+
+            getMotionThreshold() {
+                // Hassasiyet 15..90 -> Eşik 75..12
+                return Math.max(10, Math.min(80, 92 - this.sensitivity));
+            }
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                this.bird.x = Math.max(110, this.canvas.width * 0.26);
+                if (this.state === 'START') {
+                    this.bird.y = this.canvas.height * 0.45;
+                }
+            }
+
+            initClouds() {
+                this.clouds = [];
+                for (let i = 0; i < 6; i++) {
+                    this.clouds.push({
+                        x: Math.random() * this.canvas.width,
+                        y: 60 + Math.random() * (this.canvas.height * 0.45),
+                        scale: 0.6 + Math.random() * 0.7,
+                        speed: 0.3 + Math.random() * 0.4
+                    });
+                }
+            }
+
+            updateUI() {
+                this.els.bestScoreDisplay.textContent = this.bestScore;
+                this.updateSensitivityUI();
+            }
+
+            startGame() {
+                this.state = 'PLAYING';
+                this.score = 0;
+                this.pipes = [];
+                this.particles = [];
+                this.pipeSpawnTimer = 0;
+
+                this.bird.x = Math.max(110, this.canvas.width * 0.26);
+                this.bird.y = this.canvas.height * 0.42;
+                this.bird.velocity = 0;
+                this.bird.rotation = 0;
+                this.bird.flapCooldown = 0;
+
+                this.els.liveScore.textContent = '0';
+                this.els.startModal.classList.add('hidden');
+                this.els.gameOverModal.classList.add('hidden');
+                this.els.liveScoreContainer.classList.remove('hidden');
+
+                // İlk zıplamayı yap
+                this.flap();
+            }
+
+            flap() {
+                this.bird.velocity = this.bird.jumpStrength;
+                this.bird.wingAngle = 1.2;
+                this.sound.playFlap();
+                this.spawnFlapParticles();
+            }
+
+            spawnFlapParticles() {
+                for (let i = 0; i < 6; i++) {
+                    this.particles.push({
+                        x: this.bird.x - 14,
+                        y: this.bird.y + 6,
+                        vx: -1.5 - Math.random() * 2.5,
+                        vy: (Math.random() - 0.5) * 3,
+                        size: 3 + Math.random() * 4,
+                        alpha: 1,
+                        color: '#fef08a'
+                    });
+                }
+            }
+
+            spawnPipe() {
+                const groundHeight = 76;
+                const playableHeight = this.canvas.height - groundHeight;
+
+                // Skora göre zorluk artışı (boşluk daralır ama oynanabilir sınırda kalır)
+                const minGap = 148;
+                const maxGap = 215;
+                const difficultyFactor = Math.min(1, this.score / 25);
+                const gap = maxGap - (maxGap - minGap) * difficultyFactor;
+
+                const minTop = 75;
+                const maxTop = Math.max(minTop + 40, playableHeight - gap - 75);
+                const topHeight = minTop + Math.random() * (maxTop - minTop);
+
+                this.pipes.push({
+                    x: this.canvas.width + 60,
+                    width: 74,
+                    topHeight: topHeight,
+                    gap: gap,
+                    passed: false
+                });
+            }
+
+            handleCameraControls() {
+                this.tracker.processFrame(this.controlMode);
+
+                if (this.controlMode === 'motion') {
+                    const level = Math.round(this.tracker.motionLevel);
+                    this.els.motionBar.style.width = `${level}%`;
+                    this.els.meterValue.textContent = `${level}%`;
+
+                    const threshold = this.getMotionThreshold();
+                    if (this.state === 'PLAYING' && this.tracker.isReady) {
+                        if (level >= threshold && this.bird.flapCooldown <= 0) {
+                            this.flap();
+                            // Çift tetiklemeyi önlemek için kısa bekleme süresi (kare bazlı)
+                            this.bird.flapCooldown = 14;
+                        }
+                    }
+                } else {
+                    // Kafa Takibi Modu
+                    const yPercent = Math.round((1 - this.tracker.headY) * 100);
+                    this.els.motionBar.style.width = `${yPercent}%`;
+                    this.els.meterValue.textContent = this.tracker.faceDetected ? `${yPercent}%` : 'Yüz Aranıyor';
+
+                    if (this.state === 'PLAYING' && this.tracker.isReady && this.tracker.faceDetected) {
+                        const groundHeight = 76;
+                        const playableHeight = this.canvas.height - groundHeight - this.bird.radius * 2;
+                        const targetY = this.bird.radius + this.tracker.headY * playableHeight;
+
+                        // Hassasiyet değerine göre kuşun hedef Y konumuna yumuşak geçiş hızı
+                        const lerpSpeed = 0.06 + (this.sensitivity / 100) * 0.22;
+                        const prevY = this.bird.y;
+                        this.bird.y += (targetY - this.bird.y) * lerpSpeed;
+                        this.bird.velocity = (this.bird.y - prevY) * 0.6;
+                    }
+                }
+            }
+
+            updatePhysics() {
+                const groundHeight = 76;
+                const floorY = this.canvas.height - groundHeight;
+
+                // Bulutları hareket ettir
+                for (const c of this.clouds) {
+                    c.x -= c.speed;
+                    if (c.x < -160) {
+                        c.x = this.canvas.width + 160;
+                        c.y = 50 + Math.random() * (this.canvas.height * 0.45);
+                    }
+                }
+
+                // Parçacıkları güncelle
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha -= 0.04;
+                    if (p.alpha <= 0) this.particles.splice(i, 1);
+                }
+
+                if (this.state === 'START') {
+                    // Başlangıç ekranında kuş süzülme animasyonu
+                    this.bird.y = (this.canvas.height * 0.45) + Math.sin(Date.now() / 240) * 12;
+                    this.bird.wingAngle = Math.sin(Date.now() / 120) * 0.6;
+                    this.groundOffset = (this.groundOffset + 2.2) % 48;
+                    return;
+                }
+
+                if (this.state !== 'PLAYING') return;
+
+                // Cooldown azalt
+                if (this.bird.flapCooldown > 0) this.bird.flapCooldown--;
+
+                // Oyun hızı skora göre kademeli artar
+                const speed = 3.6 + Math.min(2.6, this.score * 0.08);
+                this.groundOffset = (this.groundOffset + speed) % 48;
+
+                // Kuş Fiziği (Kafa takibi aktif değilse klasik yerçekimi uygulanır)
+                const usingDirectHeadTrack = (this.controlMode === 'head' && this.tracker.isReady && this.tracker.faceDetected);
+                if (!usingDirectHeadTrack) {
+                    this.bird.velocity += this.bird.gravity;
+                    this.bird.y += this.bird.velocity;
+                }
+
+                // Açısal rotasyon ve kanat çırpma animasyonu
+                const targetRot = Math.max(-0.48, Math.min(1.15, this.bird.velocity * 0.065));
+                this.bird.rotation += (targetRot - this.bird.rotation) * 0.2;
+                this.bird.wingAngle = Math.sin(Date.now() / 85) * 0.75;
+
+                // Tavan kontrolü
+                if (this.bird.y < this.bird.radius) {
+                    this.bird.y = this.bird.radius;
+                    this.bird.velocity = 0;
+                }
+
+                // Zemin çarpışma kontrolü
+                if (this.bird.y + this.bird.radius >= floorY) {
+                    this.bird.y = floorY - this.bird.radius;
+                    this.triggerGameOver();
+                    return;
+                }
+
+                // Boru üretimi
+                this.pipeSpawnTimer++;
+                const spawnInterval = Math.max(82, Math.round(125 - this.score * 1.1));
+                if (this.pipeSpawnTimer >= spawnInterval) {
+                    this.spawnPipe();
+                    this.pipeSpawnTimer = 0;
+                }
+
+                // Boruları güncelle ve çarpışma kontrolü yap
+                const hitRadius = this.bird.radius * 0.78; // Adil çarpışma kutusu
+                for (let i = this.pipes.length - 1; i >= 0; i--) {
+                    const p = this.pipes[i];
+                    p.x -= speed;
+
+                    // Puan kontrolü
+                    if (!p.passed && p.x + p.width < this.bird.x) {
+                        p.passed = true;
+                        this.score++;
+                        this.els.liveScore.textContent = this.score;
+                        this.sound.playScore();
+                    }
+
+                    // Çarpışma kontrolü (Üst ve Alt boru)
+                    const inPipeX = (this.bird.x + hitRadius > p.x) && (this.bird.x - hitRadius < p.x + p.width);
+                    if (inPipeX) {
+                        const hitTop = (this.bird.y - hitRadius) < p.topHeight;
+                        const hitBottom = (this.bird.y + hitRadius) > (p.topHeight + p.gap);
+                        if (hitTop || hitBottom) {
+                            this.triggerGameOver();
+                            return;
+                        }
+                    }
+
+                    // Ekrandan çıkan boruları sil
+                    if (p.x + p.width < -20) {
+                        this.pipes.splice(i, 1);
+                    }
+                }
+            }
+
+            triggerGameOver() {
+                this.state = 'GAMEOVER';
+                this.sound.playCrash();
+
+                let isNewRecord = false;
+                if (this.score > this.bestScore) {
+                    this.bestScore = this.score;
+                    localStorage.setItem('flappyCamBestScore', this.bestScore.toString());
+                    isNewRecord = true;
+                }
+
+                this.els.bestScoreDisplay.textContent = this.bestScore;
+                this.els.finalScore.textContent = this.score;
+                this.els.finalBestScore.textContent = this.bestScore;
+                this.els.liveScoreContainer.classList.add('hidden');
+
+                if (isNewRecord && this.score > 0) {
+                    this.els.newRecordBadge.classList.remove('hidden');
+                } else {
+                    this.els.newRecordBadge.classList.add('hidden');
+                }
+
+                this.els.gameOverModal.classList.remove('hidden');
+            }
+
+            draw() {
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+                const groundHeight = 76;
+                const floorY = h - groundHeight;
+
+                // 1. Gökyüzü Gradyanı
+                const skyGrad = this.ctx.createLinearGradient(0, 0, 0, floorY);
+                skyGrad.addColorStop(0, '#0284c7');
+                skyGrad.addColorStop(0.55, '#38bdf8');
+                skyGrad.addColorStop(1, '#bae6fd');
+                this.ctx.fillStyle = skyGrad;
+                this.ctx.fillRect(0, 0, w, h);
+
+                // 2. Arka Planda Saydam Kamera Görüntüsü (Mirrored)
+                if (this.showBgCamera && this.tracker.isReady && this.tracker.video.readyState >= 2) {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = 0.24;
+                    this.ctx.scale(-1, 1);
+
+                    // En-boy oranını koruyarak tam ekran kapla (cover)
+                    const vw = this.tracker.video.videoWidth || 640;
+                    const vh = this.tracker.video.videoHeight || 480;
+                    const scale = Math.max(w / vw, h / vh);
+                    const drawW = vw * scale;
+                    const drawH = vh * scale;
+                    const offsetX = (w - drawW) / 2;
+                    const offsetY = (h - drawH) / 2;
+
+                    this.ctx.drawImage(this.tracker.video, -(offsetX + drawW), offsetY, drawW, drawH);
+                    this.ctx.restore();
+                }
+
+                // 3. Dekoratif Bulutlar
+                for (const c of this.clouds) {
+                    this.drawCloud(c.x, c.y, c.scale);
+                }
+
+                // 4. Uzak Şehir Silüeti
+                this.drawCityscape(w, floorY);
+
+                // 5. Borular
+                for (const p of this.pipes) {
+                    this.drawPipe(p, floorY);
+                }
+
+                // 6. Zemin (Çim ve Toprak)
+                this.drawGround(w, floorY, groundHeight);
+
+                // 7. Parçacıklar
+                for (const pt of this.particles) {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = pt.alpha;
+                    this.ctx.fillStyle = pt.color;
+                    this.ctx.beginPath();
+                    this.ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                    this.ctx.fill();
+                    this.ctx.restore();
+                }
+
+                // 8. Kuş Karakteri
+                this.drawBird();
+            }
+
+            drawCloud(x, y, scale) {
+                this.ctx.save();
+                this.ctx.translate(x, y);
+                this.ctx.scale(scale, scale);
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+                this.ctx.beginPath();
+                this.ctx.arc(0, 0, 28, 0, Math.PI * 2);
+                this.ctx.arc(26, -8, 34, 0, Math.PI * 2);
+                this.ctx.arc(58, 0, 26, 0, Math.PI * 2);
+                this.ctx.fill();
+                this.ctx.restore();
+            }
+
+            drawCityscape(w, floorY) {
+                this.ctx.fillStyle = 'rgba(14, 116, 144, 0.25)';
+                const buildingW = 55;
+                const count = Math.ceil(w / buildingW) + 1;
+                for (let i = 0; i < count; i++) {
+                    const bh = 65 + ((i * 37) % 85);
+                    this.ctx.fillRect(i * buildingW, floorY - bh, buildingW - 4, bh);
+                }
+            }
+
+            drawPipe(p, floorY) {
+                const capHeight = 28;
+                const capOverhang = 6;
+
+                // Boru gövde gradyanı
+                const pipeGrad = this.ctx.createLinearGradient(p.x, 0, p.x + p.width, 0);
+                pipeGrad.addColorStop(0, '#15803d');
+                pipeGrad.addColorStop(0.3, '#4ade80');
+                pipeGrad.addColorStop(0.7, '#22c55e');
+                pipeGrad.addColorStop(1, '#14532d');
+
+                this.ctx.lineWidth = 3;
+                this.ctx.strokeStyle = '#052e16';
+
+                // --- ÜST BORU ---
+                if (p.topHeight > 0) {
+                    this.ctx.fillStyle = pipeGrad;
+                    this.ctx.fillRect(p.x, 0, p.width, p.topHeight);
+                    this.ctx.strokeRect(p.x, -2, p.width, p.topHeight + 2);
+
+                    // Üst Boru Başlığı
+                    const topCapY = Math.max(0, p.topHeight - capHeight);
+                    this.ctx.fillRect(p.x - capOverhang, topCapY, p.width + capOverhang * 2, capHeight);
+                    this.ctx.strokeRect(p.x - capOverhang, topCapY, p.width + capOverhang * 2, capHeight);
+                }
+
+                // --- ALT BORU ---
+                const bottomY = p.topHeight + p.gap;
+                const bottomH = floorY - bottomY;
+                if (bottomH > 0) {
+                    this.ctx.fillStyle = pipeGrad;
+                    this.ctx.fillRect(p.x, bottomY, p.width, bottomH);
+                    this.ctx.strokeRect(p.x, bottomY, p.width, bottomH);
+
+                    // Alt Boru Başlığı
+                    this.ctx.fillRect(p.x - capOverhang, bottomY, p.width + capOverhang * 2, capHeight);
+                    this.ctx.strokeRect(p.x - capOverhang, bottomY, p.width + capOverhang * 2, capHeight);
+                }
+            }
+
+            drawGround(w, floorY, groundHeight) {
+                // Toprak tabanı
+                this.ctx.fillStyle = '#d97706';
+                this.ctx.fillRect(0, floorY, w, groundHeight);
+
+                // Üst çim şeridi
+                this.ctx.fillStyle = '#65a30d';
+                this.ctx.fillRect(0, floorY, w, 18);
+
+                // Çim üzerindeki hareketli retro çapraz çizgiler
+                this.ctx.fillStyle = '#84cc16';
+                for (let x = -48; x < w + 48; x += 48) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x - this.groundOffset, floorY);
+                    this.ctx.lineTo(x + 24 - this.groundOffset, floorY);
+                    this.ctx.lineTo(x + 12 - this.groundOffset, floorY + 18);
+                    this.ctx.lineTo(x - 12 - this.groundOffset, floorY + 18);
+                    this.ctx.closePath();
+                    this.ctx.fill();
+                }
+
+                // Üst sınır çizgisi
+                this.ctx.fillStyle = '#1a2e05';
+                this.ctx.fillRect(0, floorY, w, 3);
+            }
+
+            drawBird() {
+                const b = this.bird;
+                this.ctx.save();
+                this.ctx.translate(b.x, b.y);
+                this.ctx.rotate(b.rotation);
+
+                // Gövde (Sarı - Turuncu Gradyan)
+                const bodyGrad = this.ctx.createRadialGradient(-4, -6, 4, 0, 0, b.radius);
+                bodyGrad.addColorStop(0, '#fef08a');
+                bodyGrad.addColorStop(0.65, '#facc15');
+                bodyGrad.addColorStop(1, '#ea580c');
+
+                this.ctx.fillStyle = bodyGrad;
+                this.ctx.strokeStyle = '#431407';
+                this.ctx.lineWidth = 3;
+                this.ctx.beginPath();
+                this.ctx.ellipse(0, 0, b.radius + 3, b.radius, 0, 0, Math.PI * 2);
+                this.ctx.fill();
+                this.ctx.stroke();
+
+                // Göz (Beyaz + Göz Bebeği)
+                this.ctx.fillStyle = '#ffffff';
+                this.ctx.beginPath();
+                this.ctx.arc(9, -6, 7.5, 0, Math.PI * 2);
+                this.ctx.fill();
+                this.ctx.stroke();
+
+                this.ctx.fillStyle = '#0f172a';
+                this.ctx.beginPath();
+                this.ctx.arc(11.5, -6, 3.2, 0, Math.PI * 2);
+                this.ctx.fill();
+
+                // Göz parıltısı
+                this.ctx.fillStyle = '#ffffff';
+                this.ctx.beginPath();
+                this.ctx.arc(12.5, -7.5, 1.3, 0, Math.PI * 2);
+                this.ctx.fill();
+
+                // Gaga
+                this.ctx.fillStyle = '#f97316';
+                this.ctx.beginPath();
+                this.ctx.moveTo(15, 1);
+                this.ctx.lineTo(29, 5);
+                this.ctx.lineTo(15, 10);
+                this.ctx.closePath();
+                this.ctx.fill();
+                this.ctx.stroke();
+
+                // Hareketli Kanat
+                this.ctx.save();
+                this.ctx.translate(-5, 2);
+                this.ctx.rotate(b.wingAngle);
+                this.ctx.fillStyle = '#fef9c3';
+                this.ctx.beginPath();
+                this.ctx.ellipse(-2, 4, 11, 6.5, -0.2, 0, Math.PI * 2);
+                this.ctx.fill();
+                this.ctx.stroke();
+                this.ctx.restore();
+
+                this.ctx.restore();
+            }
+
+            loop(timestamp) {
+                if (!this.lastTime) this.lastTime = timestamp;
+                const delta = timestamp - this.lastTime;
+                this.lastTime = timestamp;
+
+                this.accumulator += Math.min(delta, 100);
+
+                // Kamera görüntüsünü analiz et
+                this.handleCameraControls();
+
+                // Sabit 60 FPS fizik güncellemesi
+                while (this.accumulator >= this.fixedStep) {
+                    this.updatePhysics();
+                    this.accumulator -= this.fixedStep;
+                }
+
+                // Sahneyi çiz
+                this.draw();
+
+                requestAnimationFrame((t) => this.loop(t));
+            }
         }
 
-        ctx.restore();
-      }
-
-      // ============================================================
-      // MAIN ANIMATION LOOP
-      // ============================================================
-      let lastTime = performance.now();
-
-      function loop(now) {
-        // Clamp delta time to prevent huge physics jumps after tab switching
-        const dt = Math.min((now - lastTime) / 1000, 0.05);
-        lastTime = now;
-
-        update(dt);
-        render();
-        requestAnimationFrame(loop);
-      }
-
-      resetGame();
-      requestAnimationFrame(loop);
-    })();
-  </script>
+        // Sayfa yüklendiğinde oyunu ve kamerayı başlat
+        window.onload = () => {
+            const game = new FlappyCamGame();
+            game.initCamera();
+            requestAnimationFrame((t) => game.loop(t));
+        };
+    </script>
 </body>
 </html>
